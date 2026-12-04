@@ -13,7 +13,7 @@ local function grant(s,reward)
 end
 function M.new(seed)
     return {schema=M.schema,seed=seed or 1,day=1,resources={gold=90,wood=65,food=30},population=6,
-        buildings={hall=1,farm=1,tavern=1},heroes={},missions={},completed_quests={},threat=1,news="Основано поселение."}
+        buildings={hall=1,farm=1,tavern=1},workers={gold=1,wood=2,food=3},heroes={},missions={},completed_quests={},threat=1,news="Основано поселение."}
 end
 M.campaign_hall_level = 3
 
@@ -30,6 +30,20 @@ function M.upgrade(s,id)
     local cost={}; for k,v in pairs(b.cost) do cost[k]=v*level end
     if not pay(s,cost) then return false,"Недостаточно ресурсов" end
     s.buildings[id]=level+1; s.news=b.name..": уровень "..(level+1); return true
+end
+function M.assign_worker(s,job,delta)
+    if job~="gold" and job~="wood" and job~="food" then return false,"Неизвестная профессия" end
+    if delta~=1 and delta~=-1 then return false,"Неверное число жителей" end
+    if not s.workers then
+        local food=math.ceil(s.population/2)
+        local wood=math.floor(s.population/3)
+        s.workers={food=food,wood=wood,gold=s.population-food-wood}
+    end
+    local total=s.workers.gold+s.workers.wood+s.workers.food
+    if delta>0 and total>=s.population then return false,"Все жители уже заняты" end
+    if delta<0 and s.workers[job]<1 then return false,"В этой профессии нет жителей" end
+    s.workers[job]=s.workers[job]+delta
+    return true
 end
 function M.quest_available(s,quest_id)
     local q=find(content.quests,quest_id)
@@ -70,7 +84,12 @@ end
 
 function M.advance(s)
     s.day=s.day+1
-    grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
+    if s.workers then
+        grant(s,{gold=s.buildings.hall+s.workers.gold*2,wood=s.workers.wood*2,
+            food=math.ceil(s.buildings.farm*s.workers.food*1.5)})
+    else
+        grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
+    end
     local upkeep=math.ceil(s.population/2)
     s.resources.food=math.max(0,s.resources.food-upkeep)
     if s.day%3==0 and s.resources.food>=10 and s.population<6+s.buildings.hall*4 then
@@ -109,6 +128,11 @@ function M.valid(s)
     for _,k in ipairs({"hall","farm","tavern"}) do if not int(s.buildings[k],1,5) then return false end end
     if s.buildings.farm>s.buildings.hall or s.buildings.tavern>s.buildings.hall then return false end
     if not int(s.population,0) or not int(s.threat,1,8) or type(s.news)~="string" then return false end
+    if s.workers~=nil then
+        if type(s.workers)~="table" then return false end
+        for _,job in ipairs({"gold","wood","food"}) do if not int(s.workers[job],0) then return false end end
+        if s.workers.gold+s.workers.wood+s.workers.food>s.population then return false end
+    end
     if s.ruins_cleared_on ~= nil and not int(s.ruins_cleared_on,1,s.day) then return false end
     if s.completed_quests ~= nil then
         if type(s.completed_quests)~="table" then return false end

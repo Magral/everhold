@@ -79,15 +79,35 @@ draw=function(self)
         local level=s.buildings[b.id]; local stage=Art.building(b.id,level)
         label(self,395,244,b.name.." · "..stage.title,.95,gold)
         label(self,395,210,stage.detail,.78)
-        label(self,1022,587,"Развитие города",1.14,gold)
-        label(self,1022,536,"Уровень "..level.." / 5",.95)
-        if level<5 then
-            label(self,1022,494,"Цена: "..b.cost.gold*level.." золота / "..b.cost.wood*level.." дерева",.82)
-            button(self,1022,443,420,"Улучшить здание",function() action(self,function() return S.upgrade(s,b.id) end) end)
-        else label(self,1022,443,"Высшая стадия",.90) end
-        label(self,1022,367,"Таверна · "..#s.heroes.." / "..(s.buildings.tavern+1),.98,gold)
-        button(self,1022,306,420,"Открыть список героев",function() set_page(self,"heroes") end)
-        label(self,1022,245,"Угроза региону: "..s.threat,.9)
+        if self.workers_page then
+            local workers=s.workers or {gold=math.floor(s.population/6),wood=math.floor(s.population/3),food=math.ceil(s.population/2)}
+            label(self,1022,587,"Занятия жителей",1.14,gold)
+            label(self,1022,536,"Заняты "..(workers.gold+workers.wood+workers.food).." из "..s.population,.95)
+            local jobs={{id="gold",name="Торговцы"},{id="wood",name="Лесорубы"},{id="food",name="Фермеры"}}
+            for i,job in ipairs(jobs) do
+                local y=466-(i-1)*91
+                local id=job.id
+                label(self,1022,y+22,job.name.." · "..workers[job.id],.90)
+                local output
+                if id=="gold" then output="Золото: "..(s.buildings.hall+workers.gold*2).." за ход"
+                elseif id=="wood" then output="Дерево: "..(workers.wood*2).." за ход"
+                else output="Еда: "..math.ceil(s.buildings.farm*workers.food*1.5).." за ход" end
+                label(self,1022,y-7,output,.70)
+                button(self,940,y-20,76,"−",function() action(self,function() return S.assign_worker(s,id,-1) end) end)
+                button(self,1104,y-20,76,"+",function() action(self,function() return S.assign_worker(s,id,1) end) end)
+            end
+            button(self,1022,195,420,"К поселению",function() self.workers_page=false; draw(self) end)
+        else
+            label(self,1022,587,"Развитие города",1.14,gold)
+            label(self,1022,536,"Уровень "..level.." / 5",.95)
+            if level<5 then
+                label(self,1022,494,"Цена: "..b.cost.gold*level.." золота / "..b.cost.wood*level.." дерева",.82)
+                button(self,1022,443,420,"Улучшить здание",function() action(self,function() return S.upgrade(s,b.id) end) end)
+            else label(self,1022,443,"Высшая стадия",.90) end
+            label(self,1022,367,"Таверна · "..#s.heroes.." / "..(s.buildings.tavern+1),.98,gold)
+            button(self,1022,306,420,"Открыть список героев",function() set_page(self,"heroes") end)
+            button(self,1022,245,420,"Распределить жителей",function() self.workers_page=true; draw(self) end)
+        end
     elseif page=="heroes" then
         label(self,395,592,"Герои поселения",1.15,gold)
         local index=self.hero or 1; local candidate=C.heroes[index]
@@ -163,7 +183,7 @@ function init(self)
     self.store,self.state,reason=Storage.open(sys,{sys.get_save_file("everhold","profile.a"),sys.get_save_file("everhold","profile.b")},sys.get_save_file("everhold","prototype_v1"),function() return S.new(R.new(os.time()):integer(1,1000000000)) end)
     if reason then self.notice="Ошибка начального сохранения" end
     self.hero=self.state.heroes[1] and self.state.heroes[1].id or 1
-    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.building="hall"; self.quest="wood"; draw(self)
+    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.building="hall"; self.quest="wood"; self.workers_page=false; draw(self)
 end
 function on_input(self,id,a)
     local platform=sys.get_sys_info().system_name
