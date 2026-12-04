@@ -118,7 +118,9 @@ draw=function(self)
         label(self,395,303,candidate.name.." · "..candidate.role,1,gold)
         label(self,395,245,candidate.description,.78)
         label(self,395,180,candidate.talent,.74,gold)
-        label(self,395,208,h and ("Уровень "..h.level.." · Опыт "..h.xp.." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят",.85)
+        local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
+        if h and h.relic then status=status.." · Осколок дозорного" end
+        label(self,395,208,status,.85)
         label(self,1022,587,"Таверна",1.15,gold)
         for i,hero in ipairs(C.heroes) do
             local choice=i; local owned=by_id(s.heroes,i)

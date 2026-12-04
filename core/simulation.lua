@@ -79,6 +79,8 @@ function M.hero_power(hero,quest_id)
     local power=content.heroes[hero.id].power+3*(hero.level-1)
     if quest_id=="bandits" and hero.id==1 then power=power+3 end
     if quest_id=="ruins" and hero.id==3 then power=power+4 end
+    local relic=content.relics[hero.relic]
+    if relic then power=power+relic.power end
     return power
 end
 
@@ -112,7 +114,10 @@ function M.advance(s)
                 if q.id=="bandits" then s.threat=math.max(1,s.threat-2) end
                 s.completed_quests=s.completed_quests or {}
                 s.completed_quests[q.id]=true
-                if q.id=="ruins" and not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
+                if q.id=="ruins" then
+                    if not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
+                    h.relic=h.relic or "watch_shard"
+                end
             end
             h.busy=false; table.remove(s.missions,i)
             messages[#messages+1]=success and q.success or (q.name..": отряд отступил")
@@ -147,6 +152,7 @@ function M.valid(s)
     local seen,busy,quests={},{},{}
     for _,h in ipairs(s.heroes) do
         if type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id] or not int(h.level,1) or not int(h.xp,0) or type(h.busy)~="boolean" then return false end
+        if h.relic~=nil and not content.relics[h.relic] then return false end
         seen[h.id]=true; busy[h.id]=h.busy
     end
     if #s.heroes>s.buildings.tavern+1 then return false end

@@ -9,6 +9,9 @@ M.heroes = {
     {name="Мира", role="Следопыт", power=8, art="hero/mira", description="Знает лесные тропы и тайники путников.", talent="Приносит из лесных экспедиций на 8 дерева больше."},
     {name="Терен", role="Маг", power=12, art="hero/teren", description="Хранитель фрагментов утраченного знания.", talent="Получает +4 силы при исследовании руин."},
 }
+M.relics = {
+    watch_shard={name="Осколок старого дозора",power=2,description="Рунический камень, усиливающий отряд."},
+}
 M.quests = {
     {id="wood",name="Лесная тропа",days=2,difficulty=0,reward={wood=24,gold=8}, art="world/wood", description="Лесорубы нашли заброшенный склад. Следы ведут вглубь леса.", success="Лес открыт. Рабочие нашли следы разбойников."},
     {id="bandits",name="Лагерь разбойников",days=3,difficulty=10,reward={gold=42,wood=12}, art="world/bandits", description="Разбойники держат тракт. Купцы ждут безопасного пути.", success="Тракт свободен. У забытых руин замечен свет."},

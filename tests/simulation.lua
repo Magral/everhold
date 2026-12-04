@@ -4,7 +4,7 @@ local s=fresh(); assert(S.valid(s)); assert(not S.upgrade(s,"farm")); assert(S.u
 s=fresh(); assert(S.hire(s,1)); assert(not S.hire(s,1)); assert(S.dispatch(s,1,"wood")); assert(not S.dispatch(s,1,"bandits")); assert(S.valid(s)); S.advance(s); assert(s.heroes[1].busy); S.advance(s); assert(not s.heroes[1].busy and s.heroes[1].xp==10); assert(s.resources.wood==97); assert(S.valid(s))
 assert(S.dispatch(s,1,"wood")); S.advance(s); S.advance(s); assert(s.heroes[1].level==2)
 s=fresh(); assert(S.hire(s,2)); assert(S.hero_power(s.heroes[1],"wood")==8); assert(S.dispatch(s,2,"wood")); S.advance(s); S.advance(s); assert(s.resources.wood==105)
-s=fresh(); assert(S.hire(s,3)); assert(S.hero_power(s.heroes[1],"ruins")==16); assert(S.dispatch(s,3,"wood")); for i=1,2 do S.advance(s) end; assert(S.dispatch(s,3,"bandits")); for i=1,3 do S.advance(s) end; assert(S.dispatch(s,3,"ruins")); for i=1,4 do S.advance(s) end; assert(s.ruins_cleared_on==s.day)
+s=fresh(); assert(S.hire(s,3)); assert(S.hero_power(s.heroes[1],"ruins")==16); assert(S.dispatch(s,3,"wood")); for i=1,2 do S.advance(s) end; assert(S.dispatch(s,3,"bandits")); for i=1,3 do S.advance(s) end; assert(S.dispatch(s,3,"ruins")); for i=1,4 do S.advance(s) end; assert(s.ruins_cleared_on==s.day and s.heroes[1].relic=="watch_shard"); assert(S.hero_power(s.heroes[1],"ruins")==21 and S.valid(s))
 s=fresh(); assert(S.hire(s,1)); assert(S.hero_power(s.heroes[1],"bandits")==13)
 s=fresh(); s.completed_quests=nil; assert(S.valid(s)); assert(S.quest_available(s,"ruins"))
 s=fresh(); s.completed_quests.ruins=true; assert(not S.valid(s))
