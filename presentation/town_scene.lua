@@ -26,7 +26,7 @@ function M.texture(cache,id,level,backend)
     local decoded,img=pcall(backend.decode,bytes)
     if not decoded or type(img)~="table" or img.width~=320 or img.height~=320 or img.type~="rgba" or type(img.buffer)~="string" or #img.buffer~=320*320*4 then entry.failed=level; return nil end
     local fn=entry.level and backend.update or backend.create
-    local success,created=pcall(fn,entry.name,img.width,img.height,img.type,img.buffer,true)
+    local success,created=pcall(fn,entry.name,img.width,img.height,img.type,img.buffer,false)
     if not success or not created then entry.failed=level; return nil end
     entry.level=level; entry.failed=nil; return entry.name
 end
