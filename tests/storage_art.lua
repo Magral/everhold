@@ -46,7 +46,11 @@ finished.ruins_cleared_on=finished.day+1
 assert(not S.valid(finished))
 local seen={}
 local list=Art.manifest(C); assert(#list==23)
-for _,a in ipairs(list) do assert(not seen[a.id] and a.status=="planned"); seen[a.id]=true end
+for _,a in ipairs(list) do
+ assert(not seen[a.id]); seen[a.id]=true
+ if a.id=="town/background" or a.id=="world/background" then assert(a.status=="planned")
+ else assert(a.status=="prototype" and a.resource) end
+end
 for _,b in ipairs(C.buildings) do
  local first=Art.building(b.id,1)
  for i=1,5 do local a=Art.building(b.id,i); assert(a.anchor[1]==first.anchor[1] and a.anchor[2]==first.anchor[2] and #a.title>0 and #a.detail>0) end
