@@ -14,4 +14,5 @@ jobs:
           curl --fail --retry 3 -sSL "https://raw.githubusercontent.com/Magral/Defold-Visual-Core/$PIN/visual_core/save_slots.lua" -o visual_core/save_slots.lua
       - run: lua5.1 tests/simulation.lua
       - run: lua5.1 tests/storage_art.lua
+      - run: lua5.1 tests/preview.lua
       - run: luac5.1 -p ui/shell.gui_script
