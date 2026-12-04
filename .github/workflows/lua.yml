@@ -1,0 +1,10 @@
+name: Lua core
+on: [push, pull_request]
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - run: lua5.1 tests/simulation.lua
+      - run: luac5.1 -p ui/shell.gui_script

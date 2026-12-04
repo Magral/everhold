@@ -1,0 +1,5 @@
+build/
+.internal/
+.editor_settings
+*.apk
+*.aab

@@ -1,0 +1,3 @@
+script: "/ui/shell.gui_script"
+max_nodes: 256
+fonts { name: "ui" font: "/builtins/fonts/default.font" }
