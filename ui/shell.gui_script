@@ -96,29 +96,43 @@ draw=function(self)
         if not preview(self,id,395,448,280,230) then label(self,395,448,"Портрет ещё не импортирован",.9) end
         label(self,395,303,candidate.name.." · "..candidate.role,1,gold)
         label(self,395,245,candidate.description,.78)
+        label(self,395,180,candidate.talent,.74,gold)
         label(self,395,208,h and ("Уровень "..h.level.." · Опыт "..h.xp.." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят",.85)
         label(self,1022,587,"Таверна",1.15,gold)
         for i,hero in ipairs(C.heroes) do
             local choice=i; local owned=by_id(s.heroes,i)
             button(self,1022,533-(i-1)*60,420,hero.name.." · "..(owned and "в отряде" or "кандидат"),function() self.hero=choice; draw(self) end,index==i)
         end
-        if not h then
+        if not h and #s.heroes < s.buildings.tavern + 1 then
             label(self,1022,325,"Стоимость: 25 золота и 5 еды",.85)
             button(self,1022,270,420,"Нанять",function() action(self,function() return S.hire(s,index) end) end)
+        elseif not h and s.buildings.tavern < s.buildings.hall then
+            label(self,1022,325,"Таверна вмещает "..(s.buildings.tavern+1).." героев",.85)
+            button(self,1022,270,420,"Улучшить таверну",function() action(self,function() return S.upgrade(s,"tavern") end) end)
+        elseif not h then
+            label(self,1022,325,"Сначала улучшите ратушу",.85)
+            button(self,1022,270,420,"К ратуше",function() self.building="hall"; set_page(self,"town") end)
         else button(self,1022,270,420,"К карте заданий",function() set_page(self,"map") end) end
     else
         local shown=preview(self,"world",395,447,744,340)
         if not shown then label(self,395,482,"Карта ещё не импортирована",1,gold) end
         for i,q in ipairs(C.quests) do
             local id=q.id
-            button(self,395+(i-2)*236,302,220,q.name,function() self.quest=id; self.notice=nil; draw(self) end,self.quest==id)
+            local completed=s.completed_quests and s.completed_quests[id]
+            local title=completed and (q.name.." · ✓") or q.name
+            button(self,395+(i-2)*236,302,220,title,function()
+                self.quest=id
+                local available,reason=S.quest_available(s,id)
+                self.notice=available and nil or reason
+                draw(self)
+            end,self.quest==id)
         end
         local q=by_id(C.quests,self.quest) or C.quests[1]
         label(self,395,244,q.name,.95,gold)
         label(self,395,210,q.description,.78)
         label(self,1022,587,"Экспедиции · угроза "..s.threat,1.10,gold)
         for i,h in ipairs(s.heroes) do
-            local id=h.id; local status=h.busy and "в пути" or ("сила "..S.hero_power(h))
+            local id=h.id; local status=h.busy and "в пути" or ("сила "..S.hero_power(h,q.id))
             if h.busy then for _,m in ipairs(s.missions) do if m.hero==id then status="осталось "..(m.finish-s.day).." дн." end end end
             button(self,1022,533-(i-1)*53,420,C.heroes[id].name.." · "..status,function() self.hero=id; draw(self) end,self.hero==id)
         end
@@ -127,8 +141,10 @@ draw=function(self)
         end
         label(self,1022,355,"Путь: "..q.days.." дн. · Опасность: "..(q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)),.87)
         label(self,1022,317,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер.",.85)
+        if q.id=="wood" and s.completed_quests.wood then label(self,1022,285,"Способность Миры даёт ещё 8 дерева",.74,gold) end
+        local available=S.quest_available(s,q.id)
         if #s.heroes>0 then
-            button(self,1022,254,420,"Отправить за 3 еды",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
+            button(self,1022,254,420,available and "Отправить за 3 еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
     end
     label(self,640,145,self.notice or s.news,.86)

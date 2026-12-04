@@ -19,15 +19,20 @@ assert(files.legacy.day==1)
 local campaign=fallback
 assert(not S.campaign_complete(campaign))
 assert(S.hire(campaign,3))
+assert(not S.dispatch(campaign,3,"ruins"))
 for _=1,2 do
     assert(S.dispatch(campaign,3,"wood"))
     for _=1,2 do S.advance(campaign) end
 end
 assert(S.hero_power(campaign.heroes[1])==15)
+assert(S.dispatch(campaign,3,"bandits"))
+for _=1,3 do S.advance(campaign) end
+assert(campaign.completed_quests.bandits)
 assert(S.dispatch(campaign,3,"ruins"))
 for _=1,4 do S.advance(campaign) end
 assert(campaign.ruins_cleared_on==campaign.day)
 assert(not S.campaign_complete(campaign))
+while campaign.resources.gold<120 or campaign.resources.wood<90 do S.advance(campaign) end
 assert(S.upgrade(campaign,"hall"))
 assert(S.upgrade(campaign,"hall"))
 assert(S.campaign_complete(campaign))
