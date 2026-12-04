@@ -48,7 +48,7 @@ local seen={}
 local list=Art.manifest(C); assert(#list==23)
 for _,a in ipairs(list) do
  assert(not seen[a.id]); seen[a.id]=true
- if a.id=="town/background" or a.id=="world/background" then assert(a.status=="planned")
+ if a.id=="world/background" then assert(a.status=="planned")
  else assert(a.status=="prototype" and a.resource) end
 end
 for _,b in ipairs(C.buildings) do

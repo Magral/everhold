@@ -59,7 +59,8 @@ draw=function(self)
     rect(self,1022,397,462,444,c(.11,.14,.16))
     local page=self.page
     if page=="town" then
-        -- Do not draw interchangeable buildings over an already built reference panorama.
+        preview(self,"town",395,447,744,344)
+        -- Keep each building in its own transparent layer over the clean town backdrop.
         local backend=image and {load=sys.load_resource,decode=image.load,create=gui.new_texture,update=gui.set_texture_data}
         local layout=Town.layout(C,s.buildings,395,425,744,245)
         for _,item in ipairs(layout) do
