@@ -117,6 +117,7 @@ function M.valid(s)
         end
         if s.completed_quests.bandits and not s.completed_quests.wood then return false end
         if s.completed_quests.ruins and not s.completed_quests.bandits then return false end
+        if s.completed_quests.ruins and not s.ruins_cleared_on then return false end
         if s.ruins_cleared_on and not s.completed_quests.ruins then return false end
     end
     local seen,busy,quests={},{},{}
@@ -124,6 +125,7 @@ function M.valid(s)
         if type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id] or not int(h.level,1) or not int(h.xp,0) or type(h.busy)~="boolean" then return false end
         seen[h.id]=true; busy[h.id]=h.busy
     end
+    if #s.heroes>s.buildings.tavern+1 then return false end
     for _,m in ipairs(s.missions) do
         if type(m)~="table" or not busy[m.hero] or quests[m.quest] or not find(content.quests,m.quest) or not int(m.finish,s.day+1) then return false end
         busy[m.hero]=false; quests[m.quest]=true

@@ -6,6 +6,8 @@ assert(S.dispatch(s,1,"wood")); S.advance(s); S.advance(s); assert(s.heroes[1].l
 s=fresh(); assert(S.hire(s,2)); assert(S.hero_power(s.heroes[1],"wood")==8); assert(S.dispatch(s,2,"wood")); S.advance(s); S.advance(s); assert(s.resources.wood==103)
 s=fresh(); assert(S.hire(s,3)); assert(S.hero_power(s.heroes[1],"ruins")==16); assert(S.dispatch(s,3,"wood")); for i=1,2 do S.advance(s) end; assert(S.dispatch(s,3,"bandits")); for i=1,3 do S.advance(s) end; assert(S.dispatch(s,3,"ruins")); for i=1,4 do S.advance(s) end; assert(s.ruins_cleared_on==s.day)
 s=fresh(); assert(S.hire(s,1)); assert(S.hero_power(s.heroes[1],"bandits")==13)
+s=fresh(); s.completed_quests=nil; assert(S.valid(s)); assert(S.quest_available(s,"ruins"))
+s=fresh(); s.completed_quests.ruins=true; assert(not S.valid(s))
 s=fresh(); assert(S.hire(s,2)); assert(not S.dispatch(s,2,"ruins")); assert(S.dispatch(s,2,"wood")); for i=1,2 do S.advance(s) end; assert(not S.quest_available(s,"ruins")); assert(S.dispatch(s,2,"bandits")); for i=1,3 do S.advance(s) end; assert(not s.completed_quests.bandits and not s.heroes[1].busy and S.valid(s))
 s=fresh(); for i=1,365 do S.advance(s); assert(S.valid(s)) end; assert(s.threat==8 and s.population<=10)
 s=fresh(); s.resources.gold=-1; assert(not S.valid(s)); s=fresh(); s.schema=99; assert(not S.valid(s)); s=fresh(); s.seed=0; assert(not S.valid(s))
