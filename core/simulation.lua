@@ -15,11 +15,18 @@ function M.new(seed)
     return {schema=M.schema,seed=seed or 1,day=1,resources={gold=90,wood=65,food=30},population=6,
         buildings={hall=1,farm=1,tavern=1},heroes={},missions={},threat=1,news="Основано поселение."}
 end
+M.campaign_hall_level = 3
+
+function M.campaign_complete(s)
+    return s.buildings.hall >= M.campaign_hall_level and s.ruins_cleared_on ~= nil
+end
+
 function M.upgrade(s,id)
     local b=find(content.buildings,id)
     if not b then return false,"Неизвестное здание" end
     local level=s.buildings[id]
-    if level>=5 or (id~="hall" and level>=s.buildings.hall) then return false,"Сначала улучшите ратушу" end
+    if level>=5 then return false,"Достигнут максимальный уровень" end
+    if id~="hall" and level>=s.buildings.hall then return false,"Сначала улучшите ратушу" end
     local cost={}; for k,v in pairs(b.cost) do cost[k]=v*level end
     if not pay(s,cost) then return false,"Недостаточно ресурсов" end
     s.buildings[id]=level+1; s.news=b.name..": уровень "..(level+1); return true
@@ -40,6 +47,10 @@ function M.dispatch(s,hero_id,quest_id)
     s.missions[#s.missions+1]={hero=hero_id,quest=quest_id,finish=s.day+q.days}
     s.news=content.heroes[hero_id].name.." отправился в путь"; return true
 end
+function M.hero_power(hero)
+    return content.heroes[hero.id].power+3*(hero.level-1)
+end
+
 function M.advance(s)
     s.day=s.day+1
     grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
@@ -54,13 +65,14 @@ function M.advance(s)
         local m=s.missions[i]
         if m.finish<=s.day then
             local h=find(s.heroes,m.hero); local q=find(content.quests,m.quest)
-            local power=content.heroes[h.id].power+3*(h.level-1)
+            local power=M.hero_power(h)
             local difficulty=q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)
             local success=power>=difficulty
             if success then
                 grant(s,q.reward); h.xp=h.xp+10
                 if h.xp>=h.level*20 then h.xp=h.xp-h.level*20; h.level=h.level+1 end
                 if q.id=="bandits" then s.threat=math.max(1,s.threat-2) end
+                if q.id=="ruins" and not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
             end
             h.busy=false; table.remove(s.missions,i)
             messages[#messages+1]=q.name..(success and ": успех" or ": отряд отступил")
@@ -76,6 +88,7 @@ function M.valid(s)
     for _,k in ipairs({"hall","farm","tavern"}) do if not int(s.buildings[k],1,5) then return false end end
     if s.buildings.farm>s.buildings.hall or s.buildings.tavern>s.buildings.hall then return false end
     if not int(s.population,0) or not int(s.threat,1,8) or type(s.news)~="string" then return false end
+    if s.ruins_cleared_on ~= nil and not int(s.ruins_cleared_on,1,s.day) then return false end
     local seen,busy,quests={},{},{}
     for _,h in ipairs(s.heroes) do
         if type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id] or not int(h.level,1) or not int(h.xp,0) or type(h.busy)~="boolean" then return false end

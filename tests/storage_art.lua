@@ -15,6 +15,30 @@ local st,recovered=Store.open(backend,{"a","b"},"legacy",initial); assert(recove
 files.b.payload.resources.gold=-1
 local _,fallback=Store.open(backend,{"a","b"},"legacy",initial); assert(fallback.day==1 and fallback.seed==17)
 assert(files.legacy.day==1)
+-- Start from a pre-campaign save and complete both objectives with normal actions.
+local campaign=fallback
+assert(not S.campaign_complete(campaign))
+assert(S.hire(campaign,3))
+for _=1,2 do
+    assert(S.dispatch(campaign,3,"wood"))
+    for _=1,2 do S.advance(campaign) end
+end
+assert(S.hero_power(campaign.heroes[1])==15)
+assert(S.dispatch(campaign,3,"ruins"))
+for _=1,4 do S.advance(campaign) end
+assert(campaign.ruins_cleared_on==campaign.day)
+assert(not S.campaign_complete(campaign))
+assert(S.upgrade(campaign,"hall"))
+assert(S.upgrade(campaign,"hall"))
+assert(S.campaign_complete(campaign))
+local campaign_store=Store.open(backend,{"campaign.a","campaign.b"},"unused",initial)
+assert(campaign_store:save(campaign))
+local _,finished=Store.open(backend,{"campaign.a","campaign.b"},"unused",initial)
+assert(S.campaign_complete(finished) and finished.ruins_cleared_on==campaign.ruins_cleared_on)
+S.advance(finished)
+assert(S.campaign_complete(finished))
+finished.ruins_cleared_on=finished.day+1
+assert(not S.valid(finished))
 local seen={}
 local list=Art.manifest(C); assert(#list==23)
 for _,a in ipairs(list) do assert(not seen[a.id] and a.status=="planned"); seen[a.id]=true end
@@ -22,4 +46,4 @@ for _,b in ipairs(C.buildings) do
  local first=Art.building(b.id,1)
  for i=1,5 do local a=Art.building(b.id,i); assert(a.anchor[1]==first.anchor[1] and a.anchor[2]==first.anchor[2] and #a.title>0 and #a.detail>0) end
 end
-print("EVERHOLD: миграция, восстановление, ошибка записи и каталог 23 ассетов проверены")
+print("EVERHOLD: миграция, восстановление, ошибка записи, кампания и каталог 23 ассетов проверены")
