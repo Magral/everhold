@@ -1,7 +1,7 @@
 [project]
 title = EVERHOLD
 version = 0.0.1
-dependencies#0 = https://github.com/Magral/Defold-Visual-Core/archive/f5308bf901c9026c2ea3d50003b4878612c5d880.zip
+dependencies#0 = https://github.com/Magral/Defold-Visual-Core/archive/028a50f59a3eef9e28a08247f32901bd40af0c8d.zip
 
 [bootstrap]
 main_collection = /bootstrap/main.collectionc

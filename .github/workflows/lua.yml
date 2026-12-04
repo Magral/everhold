@@ -6,5 +6,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Fetch pinned Visual-Core save module
+        run: |
+          PIN=$(sed -n 's|^dependencies#0 = https://github.com/Magral/Defold-Visual-Core/archive/\([0-9a-f]*\).zip$|\1|p' game.project)
+          test "${#PIN}" = 40
+          mkdir -p visual_core
+          curl --fail --retry 3 -sSL "https://raw.githubusercontent.com/Magral/Defold-Visual-Core/$PIN/visual_core/save_slots.lua" -o visual_core/save_slots.lua
       - run: lua5.1 tests/simulation.lua
+      - run: lua5.1 tests/storage_art.lua
       - run: luac5.1 -p ui/shell.gui_script
