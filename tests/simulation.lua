@@ -22,6 +22,10 @@ for hero_id=1,3 do
     complete_mission(s,hero_id,"bandits")
     assert(S.hero_power(s.heroes[1],"ruins")>=C.quests[3].difficulty)
     complete_mission(s,hero_id,"ruins")
+    while (s.resources.gold<120 or s.resources.wood<90) and s.day<30 do S.advance(s) end
+    assert(s.resources.gold>=120 and s.resources.wood>=90)
+    assert(S.upgrade(s,"hall") and S.upgrade(s,"hall"))
+    assert(S.campaign_complete(s))
     assert(s.completed_quests.ruins and s.heroes[1].relic=="watch_shard" and S.valid(s))
 end
 s=fresh(); s.completed_quests=nil; assert(S.valid(s)); assert(S.quest_available(s,"ruins"))
