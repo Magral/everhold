@@ -78,6 +78,8 @@ end
 function M.hero_power(hero,quest_id)
     local power=content.heroes[hero.id].power+3*(hero.level-1)
     if quest_id=="bandits" and hero.id==1 then power=power+3 end
+    if quest_id=="bandits" and hero.id==2 then power=power+2 end
+    if quest_id=="ruins" and (hero.id==1 or hero.id==2) then power=power+3 end
     if quest_id=="ruins" and hero.id==3 then power=power+4 end
     local relic=content.relics[hero.relic]
     if relic then power=power+relic.power end
