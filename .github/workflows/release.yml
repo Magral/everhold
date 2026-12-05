@@ -48,6 +48,8 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/everhold-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/everhold-release.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
       - name: Build signed Android ARM64 APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -64,6 +66,13 @@ jobs:
             --key-pass "$ANDROID_KEY_PASSWORD" resolve build bundle
           APK="$RUNNER_TEMP/everhold/EVERHOLD/EVERHOLD.apk"
           test -s "$APK"
+          python3 - "$APK" <<'PY'
+          import pathlib, sys, zipfile
+          apk = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as bundle:
+              native = [name for name in bundle.namelist() if name.startswith("lib/") and name.endswith(".so")]
+              assert native and all(name.startswith("lib/arm64-v8a/") for name in native), native
+          PY
           jarsigner -verify -strict "$APK"
           mkdir -p dist
           cp "$APK" dist/Everhold-1.0.0-Android-ARM64.apk
