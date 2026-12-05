@@ -1,4 +1,5 @@
 local content = require "core.content"
+local Progress=require "core.progression"
 local M = {schema=1}
 local function find(list,id)
     for _,v in ipairs(list) do if v.id==id then return v end end
@@ -75,6 +76,23 @@ function M.dispatch(s,hero_id,quest_id)
     s.missions[#s.missions+1]={hero=hero_id,quest=quest_id,finish=s.day+q.days}
     s.news=content.heroes[hero_id].name.." отправился в путь"; return true
 end
+local function develop(s,hero_id,fn)
+    local h=find(s.heroes,hero_id)
+    if not h then return false,"Герой не нанят" end
+    return fn(h)
+end
+function M.learn(s,hero_id,id)
+    return develop(s,hero_id,function(h) return Progress.learn(h,id) end)
+end
+function M.purchase_item(s,hero_id,id)
+    return develop(s,hero_id,function(h) return Progress.purchase(s,h,id,pay) end)
+end
+function M.equip_item(s,hero_id,id)
+    return develop(s,hero_id,function(h) return Progress.equip(h,id) end)
+end
+function M.unequip_item(s,hero_id,slot)
+    return develop(s,hero_id,function(h) return Progress.unequip(h,slot) end)
+end
 function M.hero_power(hero,quest_id)
     local power=content.heroes[hero.id].power+3*(hero.level-1)
     if quest_id=="bandits" and hero.id==1 then power=power+3 end
@@ -83,7 +101,7 @@ function M.hero_power(hero,quest_id)
     if quest_id=="ruins" and hero.id==3 then power=power+4 end
     local relic=content.relics[hero.relic]
     if relic then power=power+relic.power end
-    return power
+    return power+Progress.bonus(hero,quest_id)
 end
 
 function M.advance(s)
@@ -163,6 +181,7 @@ function M.valid(s)
     for _,h in ipairs(s.heroes) do
         if type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id] or not int(h.level,1) or not int(h.xp,0) or type(h.busy)~="boolean" then return false end
         if h.relic~=nil and not content.relics[h.relic] then return false end
+        if not Progress.valid(h) then return false end
         seen[h.id]=true; busy[h.id]=h.busy
     end
     if #s.heroes>s.buildings.tavern+1 then return false end

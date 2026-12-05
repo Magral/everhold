@@ -37,3 +37,22 @@ s=fresh(); assert(S.hire(s,2)); assert(not S.dispatch(s,2,"ruins")); assert(S.di
 s=fresh(); for i=1,365 do S.advance(s); assert(S.valid(s)) end; assert(s.threat==8 and s.population<=10)
 s=fresh(); s.resources.gold=-1; assert(not S.valid(s)); s=fresh(); s.schema=99; assert(not S.valid(s)); s=fresh(); s.seed=0; assert(not S.valid(s))
 print("EVERHOLD: 5 сценариев симуляции пройдены")
+
+-- EV-R04: real progression, item ownership, costs, equipment and legacy compatibility.
+local P=require "core.progression"
+s=fresh(); assert(S.hire(s,1)); local hero=s.heroes[1]
+assert(P.points(hero)==0 and not S.learn(s,1,"combat"))
+assert(S.purchase_item(s,1,"blade")); assert(P.owned(hero,"blade")==1 and P.equipped(hero,"weapon")=="blade")
+assert(S.hero_power(hero)==12 and S.valid(s)); assert(s.resources.gold==47 and s.resources.wood==57)
+assert(S.purchase_item(s,1,"blade")); assert(P.owned(hero,"blade")==2 and S.hero_power(hero)==13)
+assert(not S.purchase_item(s,1,"rune")); assert(not S.equip_item(s,1,"bow"))
+assert(S.unequip_item(s,1,"weapon") and S.hero_power(hero)==10)
+assert(S.equip_item(s,1,"blade") and S.hero_power(hero)==13)
+assert(S.dispatch(s,1,"wood")); assert(not S.unequip_item(s,1,"weapon")); assert(not S.purchase_item(s,1,"leather"))
+S.advance(s); S.advance(s); complete_mission(s,1,"wood"); assert(hero.level==2 and P.points(hero)==1)
+assert(S.learn(s,1,"combat") and P.points(hero)==0); assert(not S.learn(s,1,"survival"))
+assert(S.hero_power(hero,"bandits")==21 and S.valid(s))
+hero.equipment.armor="blade"; assert(not S.valid(s)); hero.equipment.armor=nil
+hero.skills.combat=2; assert(not S.valid(s)); hero.skills.combat=1
+hero.inventory.blade=6; assert(not S.valid(s)); hero.inventory.blade=2; assert(S.valid(s))
+print("EVERHOLD: развитие героев, покупка, улучшение и валидация экипировки проверены")

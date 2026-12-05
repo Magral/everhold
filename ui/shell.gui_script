@@ -1,4 +1,5 @@
 local S=require "core.simulation"
+local Progress=require "core.progression"
 local C=require "core.content"
 local R=require "visual_core.random"
 local Storage=require "core.storage"
@@ -46,7 +47,7 @@ local function set_page(self,page)
         local first=self.state.heroes[1]
         if first then self.hero=first.id end
     end
-    self.page=page; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.page=page; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
 local function select_building(self,id) self.building=id; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
 local function select_quest(self,id)
@@ -60,6 +61,7 @@ local function close_panel(self)
 end
 local function back(self)
     if self.exit_prompt then self.exit_prompt=false; draw(self)
+    elseif self.page=="heroes" and self.hero_tab~="profile" then self.hero_tab="profile"; draw(self)
     elseif self.panel then close_panel(self)
     elseif self.page~="town" then set_page(self,"town")
     else self.exit_prompt=true; self.notice=nil; draw(self) end
@@ -83,7 +85,7 @@ draw=function(self)
     if page=="town" then
         -- Keep each building in its own transparent layer over the clean town backdrop.
         local backend=image and {load=sys.load_resource,decode=image.load,create=gui.new_texture,update=gui.set_texture_data}
-        local layout=Town.layout(C,s.buildings,640,337,1120,440)
+        local layout=Town.layout(C,s.buildings,640,317,1120,405)
         for _,item in ipairs(layout) do
             local id=item.id
             local name=backend and Town.texture(self.stage_art,id,item.level,backend)
@@ -144,12 +146,61 @@ draw=function(self)
         label(self,395,592,"Герои поселения",1.15,gold)
         local index=self.hero or 1; local candidate=C.heroes[index]
         local h=by_id(s.heroes,index)
+        if h and self.hero_tab~="profile" then
+            local tab=self.hero_tab
+            label(self,395,592,candidate.name.." · "..candidate.role,1.10,gold)
+            label(self,395,552,"Уровень "..h.level.." · Опыт "..h.xp.."/"..(h.level*20).." · Сила "..S.hero_power(h),.84)
+            button(self,1022,587,420,"К карточке героя",function() self.hero_tab="profile"; draw(self) end)
+            button(self,902,525,190,"Навыки",function() self.hero_tab="skills"; draw(self) end,tab=="skills")
+            button(self,1122,525,190,"Экипировка",function() self.hero_tab="gear"; draw(self) end,tab=="gear")
+            if tab=="skills" then
+                label(self,395,508,"Свободные очки: "..Progress.points(h),.95,gold)
+                for i,skill in ipairs(Progress.skills) do
+                    local y=443-(i-1)*100; local sid=skill.id
+                    label(self,395,y,skill.name.." · "..((h.skills and h.skills[sid]) or 0).."/5",.95,gold)
+                    label(self,395,y-30,skill.detail,.70)
+                    button(self,1022,y-15,420,"Развить навык",function() action(self,function() return S.learn(s,index,sid) end) end)
+                end
+            else
+                local slot=self.gear_slot or "weapon"
+                for i,key in ipairs(Progress.slots) do
+                    local k=key
+                    button(self,395+(i-2)*224,500,212,Progress.slot_names[k],function() self.gear_slot=k; self.gear_item=nil; draw(self) end,slot==k)
+                end
+                local selected=Progress.item(self.gear_item)
+                if not selected or selected.slot~=slot then
+                    for _,item in ipairs(Progress.items) do if item.slot==slot then selected=item; break end end
+                end
+                local row=0
+                for _,item in ipairs(Progress.items) do if item.slot==slot then
+                    row=row+1; local iid=item.id; local owned=Progress.owned(h,iid)
+                    local status=Progress.equipped(h,slot)==iid and " · надет" or (owned>0 and " · ур. "..owned or "")
+                    button(self,395,445-(row-1)*61,650,item.name.." · "..item.rarity..status,function() self.gear_item=iid; draw(self) end,selected.id==iid)
+                end end
+                local iid=selected.id; local owned=Progress.owned(h,iid); local cost=Progress.cost(h,iid)
+                label(self,395,245,selected.detail,.74)
+                label(self,395,205,"Сила +"..(selected.power+math.max(0,owned-1)).." · Ратуша "..selected.hall,.85,gold)
+                if cost then
+                    label(self,1022,454,cost.gold.." золота / "..cost.wood.." дерева",.80)
+                    button(self,1022,408,420,owned==0 and "Купить" or "Улучшить до "..(owned+1),function() action(self,function() return S.purchase_item(s,index,iid) end) end)
+                else label(self,1022,408,"Максимальный уровень",.85) end
+                if owned>0 then
+                    if Progress.equipped(h,slot)==iid then
+                        button(self,1022,347,420,"Снять",function() action(self,function() return S.unequip_item(s,index,slot) end) end)
+                    else
+                        button(self,1022,347,420,"Экипировать",function() action(self,function() return S.equip_item(s,index,iid) end) end)
+                    end
+                end
+                label(self,1022,275,"Надето: "..(Progress.item(Progress.equipped(h,slot)) or {name="нет"}).name,.75)
+                if h.busy then label(self,1022,220,"Герой в экспедиции",.80,gold) end
+            end
+        else
         local id=candidate.art:match("/([^/]+)$")
         if not preview(self,id,395,448,280,230) then label(self,395,448,"Портрет ещё не импортирован",.9) end
         label(self,395,303,candidate.name.." · "..candidate.role,1,gold)
         label(self,395,245,candidate.description,.78)
         label(self,395,180,candidate.talent,.74,gold)
-        local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
+        local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.."/"..(h.level*20).." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
         if h and h.relic then status=status.." · Осколок дозорного" end
         label(self,395,208,status,.85)
         label(self,1022,587,"Таверна",1.15,gold)
@@ -166,7 +217,12 @@ draw=function(self)
         elseif not h then
             label(self,1022,325,"Сначала улучшите ратушу",.85)
             button(self,1022,270,420,"К ратуше",function() self.building="hall"; set_page(self,"town") end)
-        else button(self,1022,270,420,"К карте заданий",function() set_page(self,"map") end) end
+        else
+            button(self,1022,318,420,"Развитие навыков",function() self.hero_tab="skills"; draw(self) end)
+            button(self,1022,263,420,"Экипировка",function() self.hero_tab="gear"; draw(self) end)
+            button(self,1022,208,420,"К карте заданий",function() set_page(self,"map") end)
+        end
+        end
     else
         for _,q in ipairs(C.quests) do
             local id=q.id
@@ -257,7 +313,7 @@ function init(self)
     self.store,self.state,reason=Storage.open(sys,{sys.get_save_file("everhold","profile.a"),sys.get_save_file("everhold","profile.b")},sys.get_save_file("everhold","prototype_v1"),function() return S.new(R.new(os.time()):integer(1,1000000000)) end)
     if reason then self.notice="Ошибка начального сохранения" end
     self.hero=self.state.heroes[1] and self.state.heroes[1].id or 1
-    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.building="hall"; self.quest="wood"; self.workers_page=false; self.journal=false; self.panel=false; self.exit_prompt=false; draw(self)
+    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.hero_tab="profile"; self.building="hall"; self.quest="wood"; self.workers_page=false; self.journal=false; self.panel=false; self.exit_prompt=false; draw(self)
     window.set_listener(function(_,event)
         if event==window.WINDOW_EVENT_RESIZED then draw(self) end
     end)
