@@ -13,3 +13,10 @@ assert(not P.load(cache,"mira",b)); assert(not P.load(cache,"mira",b)); assert(c
 local huge={load=function() return "png" end,decode=function() return {width=4096,height=1,buffer="a"} end,create=function() error("must not create") end}
 assert(not P.load({},"edric",huge))
 print("EVERHOLD: загрузка, кэширование, пропорции и fallback иллюстраций проверены")
+
+local cw,ch=P.cover(t,600,300); assert(cw==900 and ch==300)
+local vw,vh=P.viewport(2400,1080,1280,720); assert(vw==1600 and vh==720)
+vw,vh=P.viewport(1280,720,1280,720); assert(vw==1280 and vh==720)
+vw,vh=P.viewport(0,0,1280,720); assert(vw==1280 and vh==720)
+local mx,my=P.marker({x=.5,y=.5},1600,720,1280,720); assert(mx==640 and my==360)
+mx,my=P.marker({x=0,y=0},1600,1000,1280,720); assert(mx==100 and my==170)

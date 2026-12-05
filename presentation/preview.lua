@@ -20,4 +20,20 @@ function M.fit(image,w,h)
     local scale=math.min(w/image.width,h/image.height)
     return image.width*scale,image.height*scale
 end
+-- Logical bounds of a FIT-adjusted GUI on the physical screen.
+function M.viewport(ww,wh,w,h)
+    if not ww or not wh or ww<=0 or wh<=0 then return w,h end
+    local scale=math.min(ww/w,wh/h)
+    return ww/scale,wh/scale
+end
+function M.cover(image,w,h)
+    local scale=math.max(w/image.width,h/image.height)
+    return image.width*scale,image.height*scale
+end
+-- Project source-image coordinates through the actual cover transform, keeping buttons in the safe central area.
+function M.marker(point,sw,sh,w,h)
+    local x=w/2+sw*(point.x-.5)
+    local y=h/2+sh*(point.y-.5)
+    return math.max(100,math.min(w-100,x)),math.max(170,math.min(h-105,y))
+end
 return M

@@ -20,16 +20,18 @@ local function button(self,x,y,w,s,fn,selected)
     local n=rect(self,x,y,w,42,selected and c(.39,.30,.15) or c(.19,.25,.29))
     label(self,x,y,s,.82,selected and gold or paper); self.buttons[#self.buttons+1]={node=n,fn=fn}
 end
-local function preview(self,id,x,y,w,h)
+local function preview(self,id,x,y,w,h,cover)
     if not image then return false end
     local t=Preview.load(self.art,id,{load=sys.load_resource,decode=image.load,create=gui.new_texture})
     if not t then return false end
-    local sw,sh=Preview.fit(t,w,h)
-    local n=rect(self,x,y,sw,sh,c(1,1,1)); gui.set_texture(n,t.name); return true
+    local sw,sh
+    if cover then sw,sh=Preview.cover(t,w,h) else sw,sh=Preview.fit(t,w,h) end
+    local n=rect(self,x,y,sw,sh,c(1,1,1)); gui.set_texture(n,t.name); return true,sw,sh
 end
 local function save(self)
     local ok=self.store:save(self.state)
     if not ok then self.notice="Ошибка сохранения: предыдущая запись сохранена" end
+    return ok
 end
 local draw
 local function action(self,fn)
@@ -44,52 +46,72 @@ local function set_page(self,page)
         local first=self.state.heroes[1]
         if first then self.hero=first.id end
     end
-    self.page=page; self.notice=nil; draw(self)
+    self.page=page; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
-local function select_building(self,id) self.building=id; self.notice=nil; draw(self) end
+local function select_building(self,id) self.building=id; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
 local function select_quest(self,id)
-    self.quest=id
+    self.quest=id; self.panel=true
     local available,reason=S.quest_available(self.state,id)
     self.notice=available and nil or reason
     draw(self)
 end
+local function close_panel(self)
+    self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+end
+local function back(self)
+    if self.exit_prompt then self.exit_prompt=false; draw(self)
+    elseif self.panel then close_panel(self)
+    elseif self.page~="town" then set_page(self,"town")
+    else self.exit_prompt=true; self.notice=nil; draw(self) end
+end
 draw=function(self)
     for i=#self.nodes,1,-1 do gui.delete_node(self.nodes[i]) end
     self.nodes={}; self.buttons={}; local s=self.state
-    rect(self,640,360,1280,720,c(.055,.075,.09))
-    rect(self,640,665,1250,80,c(.13,.16,.18))
-    label(self,640,686,"EVERHOLD  |  День "..s.day.."  |  Жители "..s.population,1.15,gold)
-    label(self,640,650,"Золото "..s.resources.gold.."     Дерево "..s.resources.wood.."     Еда "..s.resources.food)
-    rect(self,395,447,748,344,c(.15,.16,.15))
-    rect(self,395,222,748,90,c(.12,.15,.17))
-    rect(self,1022,397,462,444,c(.11,.14,.16))
+    local ww,wh=window.get_size()
+    local vw,vh=Preview.viewport(ww,wh,1280,720)
+    rect(self,640,360,vw,vh,c(.055,.075,.09))
     local page=self.page
+    if page=="town" or page=="map" then
+        local shown,sw,sh=preview(self,page=="town" and "town" or "world",640,360,vw,vh,true)
+        self.scene_w,self.scene_h=sw or vw,sh or vh
+        if not shown then label(self,640,360,"Иллюстрация недоступна",1,gold) end
+    else
+        rect(self,395,447,748,344,c(.15,.16,.15))
+        rect(self,395,222,748,90,c(.12,.15,.17))
+        rect(self,1022,397,462,444,c(.11,.14,.16))
+    end
     if page=="town" then
-        preview(self,"town",395,447,744,344)
         -- Keep each building in its own transparent layer over the clean town backdrop.
         local backend=image and {load=sys.load_resource,decode=image.load,create=gui.new_texture,update=gui.set_texture_data}
-        local layout=Town.layout(C,s.buildings,395,425,744,245)
+        local layout=Town.layout(C,s.buildings,640,337,1120,440)
         for _,item in ipairs(layout) do
             local id=item.id
             local name=backend and Town.texture(self.stage_art,id,item.level,backend)
             local n=rect(self,item.x,item.y,item.size,item.size,name and c(1,1,1) or c(.23,.27,.25))
             if name then gui.set_texture(n,name) else label(self,item.x,item.y,"Ур. "..item.level,.85,gold) end
-            label(self,item.x,item.foot-4,by_id(C.buildings,id).name.." · "..item.level,.72,self.building==id and gold or paper)
+            button(self,item.x,item.foot-12,210,by_id(C.buildings,id).name.." · "..item.level,function() select_building(self,id) end,self.panel and self.building==id)
             self.buttons[#self.buttons+1]={node=n,fn=function() select_building(self,id) end}
         end
-        label(self,395,605,Art.stage(s.buildings.hall),1,gold)
+        if self.panel then
+        -- Modal building window, shown only after a building is selected.
+        self.buttons={}
+        rect(self,640,360,vw,vh,c(.03,.04,.05,.50))
+        rect(self,640,380,1120,470,c(.11,.14,.16,.98))
+        button(self,1108,586,144,"Закрыть",function() close_panel(self) end)
         for i,b in ipairs(C.buildings) do
             local id=b.id
-            button(self,395+(i-2)*236,302,220,b.name,function() select_building(self,id) end,self.building==id)
+            button(self,395+(i-2)*200,560,188,b.name,function() select_building(self,id) end,self.building==id)
         end
         local b=by_id(C.buildings,self.building) or C.buildings[1]
         local level=s.buildings[b.id]; local stage=Art.building(b.id,level)
-        label(self,395,244,b.name.." · "..stage.title,.95,gold)
-        label(self,395,210,stage.detail,.78)
+        label(self,395,470,b.name.." · "..stage.title,1.05,gold)
+        label(self,395,426,stage.detail,.80)
+        label(self,395,380,b.description,.72)
+        label(self,395,330,"Стадия поселения: "..Art.stage(s.buildings.hall),.90,gold)
         if self.workers_page then
             local workers=s.workers or {gold=math.floor(s.population/6),wood=math.floor(s.population/3),food=math.ceil(s.population/2)}
-            label(self,1022,587,"Занятия жителей",1.14,gold)
-            label(self,1022,536,"Заняты "..(workers.gold+workers.wood+workers.food).." из "..s.population,.95)
+            label(self,975,535,"Занятия жителей",1.14,gold)
+            label(self,975,500,"Заняты "..(workers.gold+workers.wood+workers.food).." из "..s.population,.95)
             local jobs={{id="gold",name="Торговцы"},{id="wood",name="Лесорубы"},{id="food",name="Фермеры"}}
             for i,job in ipairs(jobs) do
                 local y=466-(i-1)*91
@@ -105,8 +127,8 @@ draw=function(self)
             end
             button(self,1022,195,420,"К поселению",function() self.workers_page=false; draw(self) end)
         else
-            label(self,1022,587,"Развитие города",1.14,gold)
-            label(self,1022,536,"Уровень "..level.." / 5",.95)
+            label(self,975,535,"Развитие города",1.14,gold)
+            label(self,975,500,"Уровень "..level.." / 5",.95)
             if level<5 then
                 label(self,1022,494,"Цена: "..b.cost.gold*level.." золота / "..b.cost.wood*level.." дерева",.82)
                 button(self,1022,443,420,"Улучшить здание",function() action(self,function() return S.upgrade(s,b.id) end) end)
@@ -114,6 +136,9 @@ draw=function(self)
             label(self,1022,367,"Таверна · "..#s.heroes.." / "..(s.buildings.tavern+1),.98,gold)
             button(self,1022,306,420,"Открыть список героев",function() set_page(self,"heroes") end)
             button(self,1022,245,420,"Распределить жителей",function() self.workers_page=true; draw(self) end)
+        end
+        else
+            button(self,640,135,300,"Управление поселением",function() select_building(self,self.building) end)
         end
     elseif page=="heroes" then
         label(self,395,592,"Герои поселения",1.15,gold)
@@ -143,17 +168,18 @@ draw=function(self)
             button(self,1022,270,420,"К ратуше",function() self.building="hall"; set_page(self,"town") end)
         else button(self,1022,270,420,"К карте заданий",function() set_page(self,"map") end) end
     else
-        local shown=preview(self,"world",395,447,744,340)
-        if not shown then label(self,395,482,"Карта ещё не импортирована",1,gold) end
-        if shown then
-            local left,bottom=395-744/2,447-340/2
-            for _,q in ipairs(C.quests) do
-                local id=q.id
-                local label_text=q.map_label
-                if s.completed_quests and s.completed_quests[id] then label_text=label_text.." · ✓" end
-                button(self,left+744*q.map.x,bottom+340*q.map.y,132,label_text,function() select_quest(self,id) end,self.quest==id)
-            end
+        for _,q in ipairs(C.quests) do
+            local id=q.id
+            local label_text=q.map_label
+            if s.completed_quests and s.completed_quests[id] then label_text=label_text.." · ✓" end
+            local x,y=Preview.marker(q.map,self.scene_w,self.scene_h,1280,720)
+            button(self,x,y,168,label_text,function() select_quest(self,id) end,self.panel and self.quest==id)
         end
+        if self.panel then
+            self.buttons={}
+            rect(self,640,360,vw,vh,c(.03,.04,.05,.50))
+            rect(self,640,380,1190,470,c(.11,.14,.16,.98))
+            button(self,1108,586,144,"Закрыть",function() close_panel(self) end)
         local q=by_id(C.quests,self.quest) or C.quests[1]
         if self.journal then
             local reports=s.reports or {}
@@ -167,7 +193,7 @@ draw=function(self)
             label(self,395,244,q.name,.95,gold)
             label(self,395,210,q.description,.78)
         end
-        label(self,1022,587,"Экспедиции · угроза "..s.threat,1.10,gold)
+        label(self,395,530,"Экспедиции · угроза "..s.threat,1.10,gold)
         for i,h in ipairs(s.heroes) do
             local id=h.id; local status=h.busy and "в пути" or ("сила "..S.hero_power(h,q.id))
             if h.busy then for _,m in ipairs(s.missions) do if m.hero==id then status="осталось "..(m.finish-s.day).." дн." end end end
@@ -186,8 +212,14 @@ draw=function(self)
             button(self,1022,254,420,available and "Отправить за 3 еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
         button(self,1022,205,420,self.journal and "К заданию" or "Журнал экспедиций",function() self.journal=not self.journal; draw(self) end)
+        end
     end
-    label(self,640,145,self.notice or s.news,.86)
+    rect(self,640,682,vw,76,c(.08,.10,.12,.92))
+    label(self,530,694,"EVERHOLD  |  День "..s.day.."  |  Жители "..s.population,1.05,gold)
+    label(self,530,662,"Золото "..s.resources.gold.."     Дерево "..s.resources.wood.."     Еда "..s.resources.food,.90)
+    button(self,1160,682,180,"Выход",function() self.exit_prompt=true; self.notice=nil; draw(self) end)
+    rect(self,640,61,vw,122,c(.08,.10,.12,.93))
+    label(self,640,92,self.notice or s.news,.76)
     local expedition="исследовать лесную тропу"
     if s.completed_quests and s.completed_quests.wood then expedition="освободить торговый тракт" end
     if s.completed_quests and s.completed_quests.bandits then expedition="исследовать забытые руины" end
@@ -201,11 +233,23 @@ draw=function(self)
     else
         goal="Цель: "..expedition
     end
-    label(self,640,111,goal,.82,gold)
+    label(self,640,116,goal,.73,gold)
     button(self,170,51,220,"Поселение",function() set_page(self,"town") end,page=="town")
     button(self,410,51,220,"Герои",function() set_page(self,"heroes") end,page=="heroes")
     button(self,650,51,220,"Карта",function() set_page(self,"map") end,page=="map")
     button(self,1010,51,300,"Следующий день",function() action(self,function() S.advance(s); return true end) end)
+    if self.exit_prompt then
+        self.buttons={}
+        rect(self,640,360,vw,vh,c(.02,.03,.04,.75))
+        rect(self,640,360,680,260,c(.13,.16,.18))
+        label(self,640,445,"Выйти из Everhold?",1.25,gold)
+        label(self,640,395,"Прогресс будет сохранён.",.90)
+        if self.notice then label(self,640,350,self.notice,.75) end
+        button(self,470,285,270,"Продолжить игру",function() self.exit_prompt=false; self.notice=nil; draw(self) end)
+        button(self,810,285,270,"Сохранить и выйти",function()
+            if save(self) then msg.post("@system:","exit",{code=0}) else draw(self) end
+        end)
+    end
 end
 function init(self)
     msg.post(".","acquire_input_focus")
@@ -213,9 +257,16 @@ function init(self)
     self.store,self.state,reason=Storage.open(sys,{sys.get_save_file("everhold","profile.a"),sys.get_save_file("everhold","profile.b")},sys.get_save_file("everhold","prototype_v1"),function() return S.new(R.new(os.time()):integer(1,1000000000)) end)
     if reason then self.notice="Ошибка начального сохранения" end
     self.hero=self.state.heroes[1] and self.state.heroes[1].id or 1
-    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.building="hall"; self.quest="wood"; self.workers_page=false; self.journal=false; draw(self)
+    self.nodes={}; self.buttons={}; self.art={}; self.stage_art={}; self.page="town"; self.building="hall"; self.quest="wood"; self.workers_page=false; self.journal=false; self.panel=false; self.exit_prompt=false; draw(self)
+    window.set_listener(function(_,event)
+        if event==window.WINDOW_EVENT_RESIZED then draw(self) end
+    end)
 end
 function on_input(self,id,a)
+    if id==hash("back") or id==hash("escape") then
+        if a and a.pressed then back(self) end
+        return true
+    end
     local platform=sys.get_sys_info().system_name
     if platform=="Android" or platform=="iPhone OS" then
         if id~=hash("touch") then return end
