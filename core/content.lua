@@ -14,7 +14,7 @@ M.relics = {
 }
 M.quests = {
     {id="wood",name="Лесная тропа",map_label="Лес",map={x=.14,y=.60},opponent="Лесные звери",faction="Дикая чаща",days=2,difficulty=0,reward={wood=24,gold=8}, art="world/wood", description="Лесорубы нашли заброшенный склад. Следы ведут вглубь леса.", success="Лес открыт. Рабочие нашли следы разбойников.", failure="Звери отбросили отряд. Герои отступили в город."},
-    {id="bandits",name="Лагерь разбойников",map_label="Лагерь",map={x=.51,y=.43},opponent="Вожак Краг",faction="Красные знамена",days=3,difficulty=10,reward={gold=42,wood=12}, art="world/bandits", description="Разбойники держат тракт. Купцы ждут безопасного пути.", success="Тракт свободен. У забытых руин замечен свет.", failure="Краг удержал лагерь. Герои отступили к тракту."},
+    {id="bandits",name="Лагерь разбойников",map_label="Лагерь",map={x=.51,y=.57},opponent="Вожак Краг",faction="Красные знамена",days=3,difficulty=10,reward={gold=42,wood=12}, art="world/bandits", description="Разбойники держат тракт. Купцы ждут безопасного пути.", success="Тракт свободен. У забытых руин замечен свет.", failure="Краг удержал лагерь. Герои отступили к тракту."},
     {id="ruins",name="Забытые руины",map_label="Руины",map={x=.87,y=.69},opponent="Страж старого дозора",faction="Орден Пепла",days=4,difficulty=15,reward={gold=75,wood=20}, art="world/ruins", description="У древних стен мерцает огонь. Там может быть источник угрозы.", success="Руины исследованы. Источник угрозы погас.", failure="Страж не пропустил героев. Путь к руинам закрыт."},
 }
 return M

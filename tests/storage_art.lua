@@ -51,6 +51,7 @@ for _,a in ipairs(list) do
  assert(a.status=="prototype" and a.resource)
 end
 for _,quest in ipairs(C.quests) do assert(quest.map and quest.map.x>0 and quest.map.x<1 and quest.map.y>0 and quest.map.y<1 and #quest.map_label>0) end
+assert(C.quests[1].map.x<C.quests[2].map.x and C.quests[2].map.x<C.quests[3].map.x)
 for _,b in ipairs(C.buildings) do
  local first=Art.building(b.id,1)
  for i=1,5 do local a=Art.building(b.id,i); assert(a.anchor[1]==first.anchor[1] and a.anchor[2]==first.anchor[2] and #a.title>0 and #a.detail>0) end
