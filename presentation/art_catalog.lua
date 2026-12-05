@@ -14,7 +14,7 @@ function M.building(id,level)
         anchor={b.anchor[1],b.anchor[2]},size={b.size[1],b.size[2]},kind="building",status="prototype"}
 end
 function M.manifest(content)
-    local result={{id="town/background",resource="/assets/art/previews/town.png",kind="background",status="prototype"},{id="world/background",kind="background",status="planned"}}
+    local result={{id="town/background",resource="/assets/art/previews/town.png",kind="background",status="prototype"},{id="world/background",resource="/assets/art/previews/world.png",kind="background",status="prototype"}}
     for _,b in ipairs(content.buildings) do for level=1,5 do result[#result+1]=assert(M.building(b.id,level)) end end
     for _,h in ipairs(content.heroes) do result[#result+1]={id=h.art,resource="/assets/art/previews/"..h.art:match("/([^/]+)$")..".png",kind="portrait",status="prototype"} end
     for _,q in ipairs(content.quests) do result[#result+1]={id=q.art,resource="/assets/art/previews/world.png",kind="landmark",status="prototype"} end

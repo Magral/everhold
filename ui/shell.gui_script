@@ -47,6 +47,12 @@ local function set_page(self,page)
     self.page=page; self.notice=nil; draw(self)
 end
 local function select_building(self,id) self.building=id; self.notice=nil; draw(self) end
+local function select_quest(self,id)
+    self.quest=id
+    local available,reason=S.quest_available(self.state,id)
+    self.notice=available and nil or reason
+    draw(self)
+end
 draw=function(self)
     for i=#self.nodes,1,-1 do gui.delete_node(self.nodes[i]) end
     self.nodes={}; self.buttons={}; local s=self.state
@@ -139,16 +145,14 @@ draw=function(self)
     else
         local shown=preview(self,"world",395,447,744,340)
         if not shown then label(self,395,482,"Карта ещё не импортирована",1,gold) end
-        for i,q in ipairs(C.quests) do
-            local id=q.id
-            local completed=s.completed_quests and s.completed_quests[id]
-            local title=completed and (q.name.." · ✓") or q.name
-            button(self,395+(i-2)*236,302,220,title,function()
-                self.quest=id
-                local available,reason=S.quest_available(s,id)
-                self.notice=available and nil or reason
-                draw(self)
-            end,self.quest==id)
+        if shown then
+            local left,bottom=395-744/2,447-340/2
+            for _,q in ipairs(C.quests) do
+                local id=q.id
+                local label_text=q.map_label
+                if s.completed_quests and s.completed_quests[id] then label_text=label_text.." · ✓" end
+                button(self,left+744*q.map.x,bottom+340*q.map.y,132,label_text,function() select_quest(self,id) end,self.quest==id)
+            end
         end
         local q=by_id(C.quests,self.quest) or C.quests[1]
         label(self,395,244,q.name,.95,gold)
