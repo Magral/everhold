@@ -25,7 +25,24 @@ java -jar /path/to/bob.jar --platform arm64-android --architectures arm64-androi
   resolve build bundle
 ```
 
-GitHub Actions workflow для тега `v1.0.0` собирает и проверяет APK, затем прикрепляет его к GitHub Release. Для подписи workflow использует `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD` из GitHub Actions Secrets. Keystore нельзя хранить в публичном репозитории: любой, кто получит приватный ключ и пароль, сможет подписывать обновления приложения. Релизный APK устанавливается отдельно от тестовой сборки с другим сертификатом.
+Подпись выполняется GitHub Actions по [единому стандарту Defold 1.1.0](https://github.com/Magral/Defold-Visual-Core/blob/main/standards/STANDARD.md). В GitHub Actions Secrets репозитория нужно добавить `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD`; отдельную зашифрованную резервную копию хранить вне репозитория. Открытый SHA-256 отпечаток закреплён в `docs/android-signing-certificate.sha256`, закрытый ключ не добавляется в репозиторий и логи. Workflow проверяет alias и совпадение отпечатков keystore и APK через `apksigner`, а также package/version, архитектуру и SHA-256 APK. Для первого стабильного выпуска отдельной предыдущей стабильной версии нет; `version_code = 100` выше кода предварительного выпуска 4. Релизный APK устанавливается отдельно от тестовой сборки с другим сертификатом.
+
+Для настройки подписи создайте отдельный JKS только для Everhold: RSA 2048 бит, уникальный alias `everhold-release`, срок не менее 10 000 дней и случайный пароль из 32 байт. Работайте в защищённом локальном каталоге:
+
+```sh
+umask 077
+openssl rand -hex 32 > everhold-release.password
+keytool -genkeypair -v -keystore everhold-release.jks -storetype JKS \
+  -alias everhold-release -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname 'CN=Everhold, O=Magral, C=RU' \
+  -storepass:file everhold-release.password -keypass:file everhold-release.password
+base64 -w0 everhold-release.jks > everhold-release.jks.base64
+export ANDROID_KEYSTORE_PASSWORD="$(cat everhold-release.password)"
+keytool -exportcert -keystore everhold-release.jks \
+  -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias everhold-release | sha256sum
+```
+
+Содержимое `everhold-release.jks.base64`, пароль из `everhold-release.password`, alias `everhold-release` и такой же пароль ключа внесите в GitHub Actions Secrets репозитория под указанными именами. Скопируйте только 64 шестнадцатеричных символа отпечатка в `docs/android-signing-certificate.sha256`. Сохраните независимую зашифрованную резервную копию. Не публикуйте JKS, его Base64, файл пароля или сами значения секретов. Не меняйте ключ после первого стабильного выпуска.
 
 ## Приёмка на Poco X8 Pro
 

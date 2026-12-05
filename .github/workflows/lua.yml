@@ -51,3 +51,4 @@ jobs:
           name: Everhold-Android-ARM64
           path: ${{ runner.temp }}/everhold/EVERHOLD/EVERHOLD.apk
           if-no-files-found: error
+          retention-days: 90
