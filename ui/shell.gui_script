@@ -251,12 +251,20 @@ draw=function(self)
         end
         end
     else
+        local region=self.region or 1
         for _,q in ipairs(C.quests) do
+            if (q.region or 1)==region then
             local id=q.id
             local label_text=q.map_label
             if s.completed_quests and s.completed_quests[id] then label_text=label_text.." · ✓" end
             local x,y=Preview.marker(q.map,self.scene_w,self.scene_h,1280,720)
-            button(self,x,y,168,label_text,function() select_quest(self,id) end,self.panel and self.quest==id)
+            button(self,x,y,190,label_text,function() select_quest(self,id) end,self.panel and self.quest==id)
+            end
+        end
+        if not self.panel then
+            button(self,640,594,410,C.regions[region],function() self.region=region%#C.regions+1; draw(self) end)
+            button(self,395,594,70,"‹",function() self.region=(region-2)%#C.regions+1; draw(self) end)
+            button(self,885,594,70,"›",function() self.region=region%#C.regions+1; draw(self) end)
         end
         if self.panel then
             self.buttons={}
@@ -287,12 +295,14 @@ draw=function(self)
         end
         label(self,1022,401,"Противник · "..q.opponent,.76,gold)
         label(self,1022,380,"Фракция · "..q.faction,.76)
-        label(self,1022,355,"Путь: "..q.days.." дн. · Опасность: "..(q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)),.87)
-        label(self,1022,317,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер.",.85)
+        label(self,1022,355,"Путь: "..q.days.." дн. · Опасность: "..(S.quest_difficulty(s,q.id)),.87)
+        label(self,1022,317,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер. / "..(q.reward.food or 0).." еды",.85)
         if q.id=="wood" and s.completed_quests.wood then label(self,1022,285,"Способность Миры даёт ещё 8 дерева",.74,gold) end
-        local available=S.quest_available(s,q.id)
+        local available,reason=S.quest_available(s,q.id)
+        if not available then label(self,395,264,reason,.77,gold) end
+        label(self,395,225,"Опыт за успех: "..(q.xp or 10),.85)
         if #s.heroes>0 then
-            button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
+            button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s,q.id).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
         button(self,1022,205,420,self.journal and "К заданию" or "Журнал экспедиций",function() self.journal=not self.journal; draw(self) end)
         end

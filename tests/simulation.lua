@@ -74,3 +74,27 @@ assert(S.expedition_power(s,s.heroes[1],"wood")==S.hero_power(s.heroes[1],"wood"
 assert(S.valid(s)); s.districts.shred=1; assert(not S.valid(s)); s.districts.shred=nil
 s.districts.watch=4; assert(not S.valid(s)); s.districts.watch=1; assert(S.valid(s))
 print("EVERHOLD: кварталы и влияние на экономику, походы и снаряжение проверены")
+
+-- EV-R06: 4 regions, prerequisites, costs, pressure, rewards and repeatable missions.
+assert(#C.quests==12 and #C.regions==4)
+local seen_quests={}
+for _,q in ipairs(C.quests) do
+ assert(not seen_quests[q.id]); if q.requires then assert(seen_quests[q.requires]) end
+ seen_quests[q.id]=true
+end
+s=fresh(); assert(S.hire(s,3)); assert(not S.quest_available(s,"ford"))
+complete_mission(s,3,"wood"); assert(S.quest_available(s,"ford"))
+assert(not S.quest_available(s,"quarry"))
+local before=s.resources.food
+assert(S.dispatch(s,3,"ford")); assert(s.resources.food==before-4)
+S.advance(s); S.advance(s); assert(s.completed_quests.ford and S.valid(s))
+s.resources.gold=10000; s.resources.wood=10000; s.resources.food=10000
+assert(S.upgrade(s,"hall")); assert(S.quest_available(s,"quarry"))
+s.heroes[1].level=15
+for i=1,4 do assert(S.upgrade(s,"hall") or s.buildings.hall==5) end
+for _,id in ipairs({"quarry","bandits","mill","ruins","marsh","crypt","bridge","spire","fort","citadel"}) do
+ complete_mission(s,3,id); assert(s.completed_quests[id] and S.valid(s))
+end
+assert(s.completed_quests.citadel and S.quest_available(s,"citadel"))
+s.completed_quests.fort=nil; assert(not S.valid(s))
+print("EVERHOLD: четыре региона и расширенная цепочка экспедиций проверены")

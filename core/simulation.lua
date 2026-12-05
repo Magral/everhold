@@ -58,6 +58,9 @@ function M.quest_available(s,quest_id)
         if q.id=="bandits" and not completed.wood then return false,"Сначала исследуйте лесную тропу" end
         if q.id=="ruins" and not completed.bandits then return false,"Сначала освободите торговый тракт" end
     end
+    if q.hall and s.buildings.hall<q.hall then return false,"Нужна ратуша уровня "..q.hall end
+    if q.requires and not (completed and completed[q.requires]) then return false,"Сначала: "..find(content.quests,q.requires).name end
+    if q.id=="citadel" and not (completed and completed.fort) then return false,"Сначала освободите крепость изгнанников" end
     for _,mission in ipairs(s.missions) do
         if mission.quest==quest_id then return false,"Задание уже выполняется" end
     end
@@ -70,13 +73,20 @@ function M.hire(s,index)
     if not pay(s,{gold=25,food=5}) then return false,"Недостаточно припасов" end
     s.heroes[#s.heroes+1]={id=index,level=1,xp=0,busy=false}; s.news=h.name.." присоединился к городу"; return true
 end
-function M.expedition_food(s) return math.max(1,3-Districts.level(s,"herbalist")) end
+function M.expedition_food(s,quest_id)
+    local q=find(content.quests,quest_id)
+    return math.max(1,3+(q and q.region and math.floor(q.days/2) or 0)-Districts.level(s,"herbalist"))
+end
+function M.quest_difficulty(s,id)
+    local q=find(content.quests,id); if not q then return nil end
+    return q.difficulty+((q.id=="bandits" or q.pressure) and math.max(0,s.threat-1) or 0)
+end
 function M.dispatch(s,hero_id,quest_id)
     local hero=find(s.heroes,hero_id); local q=find(content.quests,quest_id)
     if not hero or not q or hero.busy then return false,"Герой недоступен" end
     local available,reason=M.quest_available(s,quest_id)
     if not available then return false,reason end
-    if not pay(s,{food=M.expedition_food(s)}) then return false,"Нет продовольствия" end
+    if not pay(s,{food=M.expedition_food(s,quest_id)}) then return false,"Нет продовольствия" end
     hero.busy=true
     s.missions[#s.missions+1]={hero=hero_id,quest=quest_id,finish=s.day+q.days}
     s.news=content.heroes[hero_id].name.." отправился в путь"; return true
@@ -142,15 +152,16 @@ function M.advance(s)
         if m.finish<=s.day then
             local h=find(s.heroes,m.hero); local q=find(content.quests,m.quest)
             local power=M.expedition_power(s,h,q.id)
-            local difficulty=q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)
+            local difficulty=M.quest_difficulty(s,q.id)
             local success=power>=difficulty
             if success then
                 local reward={gold=q.reward.gold,wood=q.reward.wood,food=q.reward.food}
                 if q.id=="wood" and h.id==2 then reward.wood=reward.wood+8 end
-                grant(s,reward); h.xp=h.xp+10+2*Districts.level(s,"training")
-                if h.xp>=h.level*20 then h.xp=h.xp-h.level*20; h.level=h.level+1 end
-                if q.id=="bandits" then s.threat=math.max(1,s.threat-2) end
+                grant(s,reward); h.xp=h.xp+(q.xp or 10)+2*Districts.level(s,"training")
+                while h.xp>=h.level*20 do h.xp=h.xp-h.level*20; h.level=h.level+1 end
+                if q.id=="bandits" or (q.relief or 0)>0 then s.threat=math.max(1,s.threat-(q.relief or 2)) end
                 s.completed_quests=s.completed_quests or {}
+                -- Legacy saves may lack campaign flags; reconstruct required original milestones only when earned.
                 s.completed_quests[q.id]=true
                 if q.id=="ruins" then
                     if not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
@@ -187,6 +198,10 @@ function M.valid(s)
         for id,completed in pairs(s.completed_quests) do
             if not find(content.quests,id) or completed~=true then return false end
         end
+        for _,q in ipairs(content.quests) do
+            if s.completed_quests[q.id] and q.requires and not s.completed_quests[q.requires] then return false end
+        end
+        if s.completed_quests.citadel and not s.completed_quests.fort then return false end
         if s.completed_quests.bandits and not s.completed_quests.wood then return false end
         if s.completed_quests.ruins and not s.completed_quests.bandits then return false end
         if s.completed_quests.ruins and not s.ruins_cleared_on then return false end

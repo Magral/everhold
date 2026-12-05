@@ -46,7 +46,7 @@ assert(S.campaign_complete(finished))
 finished.ruins_cleared_on=finished.day+1
 assert(not S.valid(finished))
 local seen={}
-local list=Art.manifest(C); assert(#list==23)
+local list=Art.manifest(C); assert(#list==20+#C.quests)
 for _,a in ipairs(list) do
  assert(not seen[a.id]); seen[a.id]=true
  assert(a.status=="prototype" and a.resource)
@@ -57,4 +57,4 @@ for _,b in ipairs(C.buildings) do
  local first=Art.building(b.id,1)
  for i=1,5 do local a=Art.building(b.id,i); assert(a.anchor[1]==first.anchor[1] and a.anchor[2]==first.anchor[2] and #a.title>0 and #a.detail>0) end
 end
-print("EVERHOLD: миграция, восстановление, ошибка записи, кампания и каталог 23 ассетов проверены")
+print("EVERHOLD: миграция, восстановление, ошибка записи, кампания и каталог игровых идентификаторов проверены")
