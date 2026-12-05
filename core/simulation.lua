@@ -13,7 +13,7 @@ local function grant(s,reward)
 end
 function M.new(seed)
     return {schema=M.schema,seed=seed or 1,day=1,resources={gold=90,wood=65,food=30},population=6,
-        buildings={hall=1,farm=1,tavern=1},workers={gold=1,wood=2,food=3},heroes={},missions={},completed_quests={},threat=1,news="Основано поселение."}
+        buildings={hall=1,farm=1,tavern=1},workers={gold=1,wood=2,food=3},heroes={},missions={},completed_quests={},reports={},threat=1,news="Основано поселение."}
 end
 M.campaign_hall_level = 3
 
@@ -120,7 +120,11 @@ function M.advance(s)
                 end
             end
             h.busy=false; table.remove(s.missions,i)
-            messages[#messages+1]=success and q.success or q.failure
+            local report=success and q.success or q.failure
+            messages[#messages+1]=report
+            s.reports=s.reports or {}
+            s.reports[#s.reports+1]=report
+            if #s.reports>5 then table.remove(s.reports,1) end
         end
     end
     s.news=#messages>0 and table.concat(messages,"; ") or "Наступил день "..s.day
@@ -148,6 +152,10 @@ function M.valid(s)
         if s.completed_quests.ruins and not s.completed_quests.bandits then return false end
         if s.completed_quests.ruins and not s.ruins_cleared_on then return false end
         if s.ruins_cleared_on and not s.completed_quests.ruins then return false end
+    end
+    if s.reports~=nil then
+        if type(s.reports)~="table" or #s.reports>5 then return false end
+        for _,report in ipairs(s.reports) do if type(report)~="string" then return false end end
     end
     local seen,busy,quests={},{},{}
     for _,h in ipairs(s.heroes) do

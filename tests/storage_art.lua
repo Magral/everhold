@@ -31,6 +31,7 @@ assert(campaign.completed_quests.bandits)
 assert(S.dispatch(campaign,3,"ruins"))
 for _=1,4 do S.advance(campaign) end
 assert(campaign.ruins_cleared_on==campaign.day)
+assert(#campaign.reports==4)
 assert(not S.campaign_complete(campaign))
 while campaign.resources.gold<120 or campaign.resources.wood<90 do S.advance(campaign) end
 assert(S.upgrade(campaign,"hall"))
@@ -39,7 +40,7 @@ assert(S.campaign_complete(campaign))
 local campaign_store=Store.open(backend,{"campaign.a","campaign.b"},"unused",initial)
 assert(campaign_store:save(campaign))
 local _,finished=Store.open(backend,{"campaign.a","campaign.b"},"unused",initial)
-assert(S.campaign_complete(finished) and finished.ruins_cleared_on==campaign.ruins_cleared_on)
+assert(S.campaign_complete(finished) and finished.ruins_cleared_on==campaign.ruins_cleared_on and #finished.reports==4 and finished.reports[4]==campaign.reports[4])
 S.advance(finished)
 assert(S.campaign_complete(finished))
 finished.ruins_cleared_on=finished.day+1
