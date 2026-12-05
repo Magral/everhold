@@ -1,6 +1,6 @@
 [project]
 title = EVERHOLD
-version = 0.0.3
+version = 1.0.0
 custom_resources = /assets/art
 dependencies#0 = https://github.com/Magral/Defold-Visual-Core/archive/028a50f59a3eef9e28a08247f32901bd40af0c8d.zip
 
@@ -20,4 +20,4 @@ game_binding = /input/game.input_bindingc
 [android]
 package = org.magral.everhold
 minimum_sdk_version = 26
-version_code = 3
+version_code = 100

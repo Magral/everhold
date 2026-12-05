@@ -13,16 +13,50 @@ local function grant(s,reward)
 end
 function M.new(seed)
     return {schema=M.schema,seed=seed or 1,day=1,resources={gold=90,wood=65,food=30},population=6,
-        buildings={hall=1,farm=1,tavern=1},heroes={},missions={},threat=1,news="Основано поселение."}
+        buildings={hall=1,farm=1,tavern=1},workers={gold=1,wood=2,food=3},heroes={},missions={},completed_quests={},reports={},threat=1,news="Основано поселение."}
 end
+M.campaign_hall_level = 3
+
+function M.campaign_complete(s)
+    return s.buildings.hall >= M.campaign_hall_level and s.ruins_cleared_on ~= nil
+end
+
 function M.upgrade(s,id)
     local b=find(content.buildings,id)
     if not b then return false,"Неизвестное здание" end
     local level=s.buildings[id]
-    if level>=5 or (id~="hall" and level>=s.buildings.hall) then return false,"Сначала улучшите ратушу" end
+    if level>=5 then return false,"Достигнут максимальный уровень" end
+    if id~="hall" and level>=s.buildings.hall then return false,"Сначала улучшите ратушу" end
     local cost={}; for k,v in pairs(b.cost) do cost[k]=v*level end
     if not pay(s,cost) then return false,"Недостаточно ресурсов" end
     s.buildings[id]=level+1; s.news=b.name..": уровень "..(level+1); return true
+end
+function M.assign_worker(s,job,delta)
+    if job~="gold" and job~="wood" and job~="food" then return false,"Неизвестная профессия" end
+    if delta~=1 and delta~=-1 then return false,"Неверное число жителей" end
+    if not s.workers then
+        local food=math.ceil(s.population/2)
+        local wood=math.floor(s.population/3)
+        s.workers={food=food,wood=wood,gold=s.population-food-wood}
+    end
+    local total=s.workers.gold+s.workers.wood+s.workers.food
+    if delta>0 and total>=s.population then return false,"Все жители уже заняты" end
+    if delta<0 and s.workers[job]<1 then return false,"В этой профессии нет жителей" end
+    s.workers[job]=s.workers[job]+delta
+    return true
+end
+function M.quest_available(s,quest_id)
+    local q=find(content.quests,quest_id)
+    if not q then return false,"Неизвестное задание" end
+    local completed=s.completed_quests
+    if completed then
+        if q.id=="bandits" and not completed.wood then return false,"Сначала исследуйте лесную тропу" end
+        if q.id=="ruins" and not completed.bandits then return false,"Сначала освободите торговый тракт" end
+    end
+    for _,mission in ipairs(s.missions) do
+        if mission.quest==quest_id then return false,"Задание уже выполняется" end
+    end
+    return true
 end
 function M.hire(s,index)
     if #s.heroes>=s.buildings.tavern+1 then return false,"Таверна заполнена" end
@@ -34,15 +68,32 @@ end
 function M.dispatch(s,hero_id,quest_id)
     local hero=find(s.heroes,hero_id); local q=find(content.quests,quest_id)
     if not hero or not q or hero.busy then return false,"Герой недоступен" end
-    for _,mission in ipairs(s.missions) do if mission.quest==quest_id then return false,"Задание уже выполняется" end end
+    local available,reason=M.quest_available(s,quest_id)
+    if not available then return false,reason end
     if not pay(s,{food=3}) then return false,"Нет продовольствия" end
     hero.busy=true
     s.missions[#s.missions+1]={hero=hero_id,quest=quest_id,finish=s.day+q.days}
     s.news=content.heroes[hero_id].name.." отправился в путь"; return true
 end
+function M.hero_power(hero,quest_id)
+    local power=content.heroes[hero.id].power+3*(hero.level-1)
+    if quest_id=="bandits" and hero.id==1 then power=power+3 end
+    if quest_id=="bandits" and hero.id==2 then power=power+2 end
+    if quest_id=="ruins" and (hero.id==1 or hero.id==2) then power=power+3 end
+    if quest_id=="ruins" and hero.id==3 then power=power+4 end
+    local relic=content.relics[hero.relic]
+    if relic then power=power+relic.power end
+    return power
+end
+
 function M.advance(s)
     s.day=s.day+1
-    grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
+    if s.workers then
+        grant(s,{gold=s.buildings.hall+s.workers.gold*2,wood=s.workers.wood*2,
+            food=math.ceil(s.buildings.farm*s.workers.food*1.5)})
+    else
+        grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
+    end
     local upkeep=math.ceil(s.population/2)
     s.resources.food=math.max(0,s.resources.food-upkeep)
     if s.day%3==0 and s.resources.food>=10 and s.population<6+s.buildings.hall*4 then
@@ -54,16 +105,28 @@ function M.advance(s)
         local m=s.missions[i]
         if m.finish<=s.day then
             local h=find(s.heroes,m.hero); local q=find(content.quests,m.quest)
-            local power=content.heroes[h.id].power+3*(h.level-1)
+            local power=M.hero_power(h,q.id)
             local difficulty=q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)
             local success=power>=difficulty
             if success then
-                grant(s,q.reward); h.xp=h.xp+10
+                local reward={gold=q.reward.gold,wood=q.reward.wood,food=q.reward.food}
+                if q.id=="wood" and h.id==2 then reward.wood=reward.wood+8 end
+                grant(s,reward); h.xp=h.xp+10
                 if h.xp>=h.level*20 then h.xp=h.xp-h.level*20; h.level=h.level+1 end
                 if q.id=="bandits" then s.threat=math.max(1,s.threat-2) end
+                s.completed_quests=s.completed_quests or {}
+                s.completed_quests[q.id]=true
+                if q.id=="ruins" then
+                    if not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
+                    h.relic=h.relic or "watch_shard"
+                end
             end
             h.busy=false; table.remove(s.missions,i)
-            messages[#messages+1]=q.name..(success and ": успех" or ": отряд отступил")
+            local report=success and q.success or q.failure
+            messages[#messages+1]=report
+            s.reports=s.reports or {}
+            s.reports[#s.reports+1]=report
+            if #s.reports>5 then table.remove(s.reports,1) end
         end
     end
     s.news=#messages>0 and table.concat(messages,"; ") or "Наступил день "..s.day
@@ -76,11 +139,33 @@ function M.valid(s)
     for _,k in ipairs({"hall","farm","tavern"}) do if not int(s.buildings[k],1,5) then return false end end
     if s.buildings.farm>s.buildings.hall or s.buildings.tavern>s.buildings.hall then return false end
     if not int(s.population,0) or not int(s.threat,1,8) or type(s.news)~="string" then return false end
+    if s.workers~=nil then
+        if type(s.workers)~="table" then return false end
+        for _,job in ipairs({"gold","wood","food"}) do if not int(s.workers[job],0) then return false end end
+        if s.workers.gold+s.workers.wood+s.workers.food>s.population then return false end
+    end
+    if s.ruins_cleared_on ~= nil and not int(s.ruins_cleared_on,1,s.day) then return false end
+    if s.completed_quests ~= nil then
+        if type(s.completed_quests)~="table" then return false end
+        for id,completed in pairs(s.completed_quests) do
+            if not find(content.quests,id) or completed~=true then return false end
+        end
+        if s.completed_quests.bandits and not s.completed_quests.wood then return false end
+        if s.completed_quests.ruins and not s.completed_quests.bandits then return false end
+        if s.completed_quests.ruins and not s.ruins_cleared_on then return false end
+        if s.ruins_cleared_on and not s.completed_quests.ruins then return false end
+    end
+    if s.reports~=nil then
+        if type(s.reports)~="table" or #s.reports>5 then return false end
+        for _,report in ipairs(s.reports) do if type(report)~="string" then return false end end
+    end
     local seen,busy,quests={},{},{}
     for _,h in ipairs(s.heroes) do
         if type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id] or not int(h.level,1) or not int(h.xp,0) or type(h.busy)~="boolean" then return false end
+        if h.relic~=nil and not content.relics[h.relic] then return false end
         seen[h.id]=true; busy[h.id]=h.busy
     end
+    if #s.heroes>s.buildings.tavern+1 then return false end
     for _,m in ipairs(s.missions) do
         if type(m)~="table" or not busy[m.hero] or quests[m.quest] or not find(content.quests,m.quest) or not int(m.finish,s.day+1) then return false end
         busy[m.hero]=false; quests[m.quest]=true
