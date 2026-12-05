@@ -177,9 +177,19 @@ draw=function(self)
         end
     end
     label(self,640,145,self.notice or s.news,.86)
-    local goal="Цель: ратуша "..math.min(s.buildings.hall,S.campaign_hall_level).."/"..S.campaign_hall_level
-        .." · Забытые руины "..(s.ruins_cleared_on and "исследованы" or "впереди")
-    if S.campaign_complete(s) then goal="Кампания завершена. Можно продолжать развивать поселение." end
+    local expedition="исследовать лесную тропу"
+    if s.completed_quests and s.completed_quests.wood then expedition="освободить торговый тракт" end
+    if s.completed_quests and s.completed_quests.bandits then expedition="исследовать забытые руины" end
+    local goal
+    if S.campaign_complete(s) then
+        goal="Кампания завершена. Поселение можно развивать дальше."
+    elseif s.ruins_cleared_on and s.buildings.hall<S.campaign_hall_level then
+        goal="Цель: улучшить ратушу до "..S.campaign_hall_level.."-го уровня"
+    elseif s.buildings.hall<S.campaign_hall_level then
+        goal="Цель: "..expedition.." · Ратуша "..s.buildings.hall.."/"..S.campaign_hall_level
+    else
+        goal="Цель: "..expedition
+    end
     label(self,640,111,goal,.82,gold)
     button(self,170,51,220,"Поселение",function() set_page(self,"town") end,page=="town")
     button(self,410,51,220,"Герои",function() set_page(self,"heroes") end,page=="heroes")
