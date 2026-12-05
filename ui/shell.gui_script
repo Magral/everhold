@@ -2,6 +2,7 @@ local S=require "core.simulation"
 local Progress=require "core.progression"
 local Districts=require "core.districts"
 local Lore=require "core.lore"
+local Chronicle=require "core.chronicle"
 local C=require "core.content"
 local R=require "visual_core.random"
 local Storage=require "core.storage"
@@ -49,7 +50,7 @@ local function set_page(self,page)
         local first=self.state.heroes[1]
         if first then self.hero=first.id end
     end
-    self.page=page; self.reading=nil; self.district_page=false; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.page=page; self.gear_story=false; self.reading=nil; self.district_page=false; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
 local function select_building(self,id) self.building=id; self.district_page=false; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
 local function select_quest(self,id)
@@ -63,8 +64,10 @@ local function close_panel(self)
 end
 local function back(self)
     if self.exit_prompt then self.exit_prompt=false; draw(self)
+    elseif self.gear_story then self.gear_story=false; draw(self)
     elseif self.page=="heroes" and self.hero_tab~="profile" then self.hero_tab="profile"; draw(self)
-    elseif self.reading=="quest" then self.reading=nil; draw(self)
+    elseif self.reading=="quest" or self.reading=="foe" then self.reading=nil; draw(self)
+    elseif self.reading=="chronicle" then self.reading=nil; close_panel(self)
     elseif self.panel then close_panel(self)
     elseif self.page~="town" then set_page(self,"town")
     else self.exit_prompt=true; self.notice=nil; draw(self) end
@@ -206,7 +209,7 @@ draw=function(self)
                     button(self,395,445-(row-1)*61,650,item.name.." · "..item.rarity..status,function() self.gear_item=iid; draw(self) end,selected.id==iid)
                 end end
                 local iid=selected.id; local owned=Progress.owned(h,iid); local cost=S.item_cost(s,Progress.cost(h,iid))
-                label(self,395,245,selected.detail,.74)
+                button(self,395,245,450,"История предмета",function() self.gear_story=true; draw(self) end)
                 label(self,395,205,"Сила +"..(selected.power+math.max(0,owned-1)).." · Ратуша "..selected.hall,.85,gold)
                 if cost then
                     label(self,1022,454,cost.gold.." золота / "..cost.wood.." дерева",.80)
@@ -221,6 +224,15 @@ draw=function(self)
                 end
                 label(self,1022,275,"Надето: "..(Progress.item(Progress.equipped(h,slot)) or {name="нет"}).name,.75)
                 if h.busy then label(self,1022,220,"Герой в экспедиции",.80,gold) end
+                if self.gear_story then
+                    self.buttons={}
+                    rect(self,640,380,1190,470,c(.11,.14,.16,.99))
+                    label(self,640,535,selected.name,1.3,gold)
+                    label(self,640,490,selected.rarity.." · "..selected.detail,.86)
+                    for i,line in ipairs(Chronicle.items[iid]) do label(self,640,440-(i-1)*35,line,.9) end
+                    label(self,640,305,"Базовая сила +"..selected.power.." · Улучшение до 5 уровня",.88,gold)
+                    button(self,640,220,390,"К экипировке",function() self.gear_story=false; draw(self) end)
+                end
             end
         else
         local id=candidate.art:match("/([^/]+)$")
@@ -268,7 +280,8 @@ draw=function(self)
             button(self,885,594,70,"›",function() self.region=region%#C.regions+1; draw(self) end)
             rect(self,640,172,1110,64,c(.08,.10,.12,.94))
             label(self,640,185,Lore.regions[region].teaser,.83,paper)
-            button(self,640,149,300,"Об истории области",function() self.panel=true; self.reading="region"; draw(self) end)
+            button(self,480,149,300,"Об истории области",function() self.panel=true; self.reading="region"; draw(self) end)
+            button(self,800,149,300,"Хроника походов",function() self.panel=true; self.reading="chronicle"; self.report_index=nil; draw(self) end)
         end
         if self.panel then
             self.buttons={}
@@ -276,7 +289,35 @@ draw=function(self)
             rect(self,640,380,1190,470,c(.11,.14,.16,.98))
             button(self,1108,586,144,"Закрыть",function() close_panel(self) end)
         local q=by_id(C.quests,self.quest) or C.quests[1]
-        if self.reading=="region" or self.reading=="quest" then
+        if self.reading=="chronicle" then
+            local entries=s.chronicle or {}
+            local n=#entries
+            if n==0 then
+                label(self,640,490,"Хроника походов пока пуста",1.20,gold)
+                label(self,640,440,"Новые отчёты появятся после возвращения героев.",.92)
+                for i,line in ipairs(s.reports or {}) do label(self,640,392-(i-1)*30,line,.79) end
+            else
+                local index=math.max(1,math.min(n,self.report_index or n)); self.report_index=index
+                local e=entries[index]; local mission=by_id(C.quests,e.quest)
+                label(self,640,546,"День "..e.day.." · "..mission.name,1.15,gold)
+                label(self,640,505,C.heroes[e.hero].name.." · "..(e.success and "Успех" or "Отступление"),1.05,gold)
+                label(self,640,463,Chronicle.scenes[e.quest],.86)
+                label(self,640,429,e.success and mission.success or mission.failure,.88)
+                label(self,640,393,"Сила героя: "..e.power.." / опасность: "..e.difficulty,.92)
+                label(self,640,357,"Добыча: "..e.reward.gold.." зол. · "..e.reward.wood.." дер. · "..e.reward.food.." еды",.88)
+                label(self,640,323,"Опыт +"..e.xp.." · Уровень "..e.level_before.." → "..e.level_after,.88)
+                label(self,640,289,"Угроза "..e.threat_before.." → "..e.threat_after..(e.relic and " · Найдена реликвия" or ""),.88,gold)
+                button(self,420,206,230,"Предыдущий",function() self.report_index=math.max(1,index-1); draw(self) end)
+                label(self,640,206,index.." / "..n,.92)
+                button(self,860,206,230,"Следующий",function() self.report_index=math.min(n,index+1); draw(self) end)
+            end
+        elseif self.reading=="foe" then
+            label(self,640,545,q.opponent,1.25,gold)
+            for i,line in ipairs(Chronicle.foes[q.id]) do label(self,640,500-i*30,line,.91) end
+            label(self,640,376,q.faction,1.08,gold)
+            for i,line in ipairs(Chronicle.factions[q.faction]) do label(self,640,340-i*28,line,.88) end
+            button(self,640,196,390,"К условиям экспедиции",function() self.reading=nil; draw(self) end)
+        elseif self.reading=="region" or self.reading=="quest" then
             local reading_region=self.reading=="region"
             local info=Lore.regions[region]
             label(self,640,545,reading_region and C.regions[region] or q.name,1.30,gold)
@@ -312,18 +353,18 @@ draw=function(self)
         if #s.heroes==0 then
             button(self,1022,533,420,"Нанять героя в таверне",function() set_page(self,"heroes") end)
         end
-        label(self,1022,401,"Противник · "..q.opponent,.76,gold)
-        label(self,1022,380,"Фракция · "..q.faction,.76)
-        label(self,1022,355,"Путь: "..q.days.." дн. · Опасность: "..(S.quest_difficulty(s,q.id)),.87)
-        label(self,1022,317,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер. / "..(q.reward.food or 0).." еды",.85)
-        if q.id=="wood" and s.completed_quests.wood then label(self,1022,285,"Способность Миры даёт ещё 8 дерева",.74,gold) end
+        button(self,1022,392,420,q.opponent.." · Сведения",function() self.reading="foe"; draw(self) end)
+        label(self,1022,360,q.faction,.73,gold)
+        label(self,1022,333,"Путь: "..q.days.." дн. · Опасность: "..(S.quest_difficulty(s,q.id)),.87)
+        label(self,1022,301,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер. / "..(q.reward.food or 0).." еды",.85)
+
         local available,reason=S.quest_available(s,q.id)
         if not available then label(self,395,264,reason,.77,gold) end
         label(self,395,225,"Опыт за успех: "..(q.xp or 10),.85)
         if #s.heroes>0 then
             button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s,q.id).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
-        button(self,1022,205,420,self.journal and "К заданию" or "Журнал экспедиций",function() self.journal=not self.journal; draw(self) end)
+        button(self,1022,205,420,"Хроника экспедиций",function() self.reading="chronicle"; self.report_index=nil; draw(self) end)
         end
         end
     end

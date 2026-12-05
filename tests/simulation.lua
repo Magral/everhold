@@ -98,3 +98,15 @@ end
 assert(s.completed_quests.citadel and S.quest_available(s,"citadel"))
 s.completed_quests.fort=nil; assert(not S.valid(s))
 print("EVERHOLD: четыре региона и расширенная цепочка экспедиций проверены")
+
+-- Structured reports record actual outcomes, not invented rewards.
+local Ch=require "core.chronicle"
+s=fresh(); assert(S.hire(s,2)); complete_mission(s,2,"wood")
+local e=s.chronicle[1]; assert(e.success and e.hero==2 and e.reward.wood==32 and e.xp==10 and e.day==3)
+complete_mission(s,2,"bandits"); e=s.chronicle[2]; assert(not e.success and e.xp==0 and e.reward.gold==0 and S.valid(s))
+e.reward.gold=1; assert(not S.valid(s)); e.reward.gold=0; assert(S.valid(s))
+s.chronicle=nil; assert(S.valid(s)) -- previous release
+s=fresh(); assert(S.hire(s,3)); s.resources.food=10000
+for i=1,45 do complete_mission(s,3,"wood"); assert(S.valid(s)) end
+assert(#s.chronicle==Ch.limit and #s.reports==5)
+print("EVERHOLD: структурированная хроника, фактические награды и лимит проверены")

@@ -1,6 +1,7 @@
 local content = require "core.content"
 local Progress=require "core.progression"
 local Districts=require "core.districts"
+local Chronicle=require "core.chronicle"
 local M = {schema=1}
 local function find(list,id)
     for _,v in ipairs(list) do if v.id==id then return v end end
@@ -154,10 +155,11 @@ function M.advance(s)
             local power=M.expedition_power(s,h,q.id)
             local difficulty=M.quest_difficulty(s,q.id)
             local success=power>=difficulty
+            local entry={day=s.day,quest=q.id,hero=h.id,success=success,power=power,difficulty=difficulty,xp=0,level_before=h.level,threat_before=s.threat,reward={gold=0,wood=0,food=0},relic=false}
             if success then
-                local reward={gold=q.reward.gold,wood=q.reward.wood,food=q.reward.food}
+                local reward={gold=q.reward.gold or 0,wood=q.reward.wood or 0,food=q.reward.food or 0}
                 if q.id=="wood" and h.id==2 then reward.wood=reward.wood+8 end
-                grant(s,reward); h.xp=h.xp+(q.xp or 10)+2*Districts.level(s,"training")
+                grant(s,reward); entry.reward=reward; entry.xp=(q.xp or 10)+2*Districts.level(s,"training"); h.xp=h.xp+entry.xp
                 while h.xp>=h.level*20 do h.xp=h.xp-h.level*20; h.level=h.level+1 end
                 if q.id=="bandits" or (q.relief or 0)>0 then s.threat=math.max(1,s.threat-(q.relief or 2)) end
                 s.completed_quests=s.completed_quests or {}
@@ -165,9 +167,12 @@ function M.advance(s)
                 s.completed_quests[q.id]=true
                 if q.id=="ruins" then
                     if not s.ruins_cleared_on then s.ruins_cleared_on=s.day end
+                    entry.relic=h.relic==nil
                     h.relic=h.relic or "watch_shard"
                 end
             end
+            entry.level_after=h.level; entry.threat_after=s.threat
+            Chronicle.append(s,entry)
             h.busy=false; table.remove(s.missions,i)
             local report=success and q.success or q.failure
             messages[#messages+1]=report
@@ -207,6 +212,7 @@ function M.valid(s)
         if s.completed_quests.ruins and not s.ruins_cleared_on then return false end
         if s.ruins_cleared_on and not s.completed_quests.ruins then return false end
     end
+    if not Chronicle.valid(s,content) then return false end
     if s.reports~=nil then
         if type(s.reports)~="table" or #s.reports>5 then return false end
         for _,report in ipairs(s.reports) do if type(report)~="string" then return false end end

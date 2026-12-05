@@ -71,3 +71,14 @@ for _,q in ipairs(C.quests) do
  for _,line in ipairs(Lore.quest_history[q.id]) do assert(#line>20) end
 end
 print("EVERHOLD: истории 4 областей и 12 заданий проверены на полноту")
+
+local Chronicle=require "core.chronicle"
+local Progress=require "core.progression"
+for _,q in ipairs(C.quests) do assert(#Chronicle.foes[q.id]==3 and #Chronicle.factions[q.faction]==3 and #Chronicle.scenes[q.id]>20) end
+for _,item in ipairs(Progress.items) do assert(#Chronicle.items[item.id]==3) end
+for id in pairs(C.relics) do assert(#Chronicle.items[id]==3) end
+local cs=S.new(17); assert(S.hire(cs,3)); assert(S.dispatch(cs,3,"wood")); S.advance(cs); S.advance(cs)
+local saved=Store.open(backend,{"chron.a","chron.b"},"unused",initial)
+assert(saved:save(cs)); local _,loaded=Store.open(backend,{"chron.a","chron.b"},"unused",initial)
+assert(loaded.chronicle[1].quest=="wood" and loaded.chronicle[1].reward.wood==24 and S.valid(loaded))
+print("EVERHOLD: покрытие бестиария, предметов и сохранение хроники проверены")
