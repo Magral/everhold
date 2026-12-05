@@ -1,5 +1,6 @@
 local content = require "core.content"
 local Progress=require "core.progression"
+local Districts=require "core.districts"
 local M = {schema=1}
 local function find(list,id)
     for _,v in ipairs(list) do if v.id==id then return v end end
@@ -31,6 +32,9 @@ function M.upgrade(s,id)
     local cost={}; for k,v in pairs(b.cost) do cost[k]=v*level end
     if not pay(s,cost) then return false,"Недостаточно ресурсов" end
     s.buildings[id]=level+1; s.news=b.name..": уровень "..(level+1); return true
+end
+function M.upgrade_district(s,id)
+    return Districts.upgrade(s,id,pay)
 end
 function M.assign_worker(s,job,delta)
     if job~="gold" and job~="wood" and job~="food" then return false,"Неизвестная профессия" end
@@ -66,12 +70,13 @@ function M.hire(s,index)
     if not pay(s,{gold=25,food=5}) then return false,"Недостаточно припасов" end
     s.heroes[#s.heroes+1]={id=index,level=1,xp=0,busy=false}; s.news=h.name.." присоединился к городу"; return true
 end
+function M.expedition_food(s) return math.max(1,3-Districts.level(s,"herbalist")) end
 function M.dispatch(s,hero_id,quest_id)
     local hero=find(s.heroes,hero_id); local q=find(content.quests,quest_id)
     if not hero or not q or hero.busy then return false,"Герой недоступен" end
     local available,reason=M.quest_available(s,quest_id)
     if not available then return false,reason end
-    if not pay(s,{food=3}) then return false,"Нет продовольствия" end
+    if not pay(s,{food=M.expedition_food(s)}) then return false,"Нет продовольствия" end
     hero.busy=true
     s.missions[#s.missions+1]={hero=hero_id,quest=quest_id,finish=s.day+q.days}
     s.news=content.heroes[hero_id].name.." отправился в путь"; return true
@@ -84,8 +89,15 @@ end
 function M.learn(s,hero_id,id)
     return develop(s,hero_id,function(h) return Progress.learn(h,id) end)
 end
+function M.item_cost(s,cost)
+    if not cost then return nil end
+    local factor=100-5*Districts.level(s,"smithy")
+    return {gold=math.ceil(cost.gold*factor/100),wood=math.ceil(cost.wood*factor/100)}
+end
 function M.purchase_item(s,hero_id,id)
-    return develop(s,hero_id,function(h) return Progress.purchase(s,h,id,pay) end)
+    return develop(s,hero_id,function(h) return Progress.purchase(s,h,id,function(state,cost)
+        return pay(state,M.item_cost(state,cost))
+    end) end)
 end
 function M.equip_item(s,hero_id,id)
     return develop(s,hero_id,function(h) return Progress.equip(h,id) end)
@@ -104,32 +116,38 @@ function M.hero_power(hero,quest_id)
     return power+Progress.bonus(hero,quest_id)
 end
 
+function M.expedition_power(s,hero,quest_id)
+    return M.hero_power(hero,quest_id)+Districts.level(s,"shrine")
+end
+function M.production(s)
+    local extra=Districts.income(s)
+    local w=s.workers
+    if w then
+        return {gold=s.buildings.hall+w.gold*2+extra.gold,wood=w.wood*2+extra.wood,food=math.ceil(s.buildings.farm*w.food*1.5)+extra.food}
+    end
+    return {gold=4+s.buildings.hall+extra.gold,wood=3+extra.wood,food=s.buildings.farm*5+extra.food}
+end
 function M.advance(s)
     s.day=s.day+1
-    if s.workers then
-        grant(s,{gold=s.buildings.hall+s.workers.gold*2,wood=s.workers.wood*2,
-            food=math.ceil(s.buildings.farm*s.workers.food*1.5)})
-    else
-        grant(s,{gold=4+s.buildings.hall,wood=3,food=s.buildings.farm*5})
-    end
+    grant(s,M.production(s))
     local upkeep=math.ceil(s.population/2)
     s.resources.food=math.max(0,s.resources.food-upkeep)
-    if s.day%3==0 and s.resources.food>=10 and s.population<6+s.buildings.hall*4 then
+    if s.day%3==0 and s.resources.food>=10 and s.population<6+s.buildings.hall*4+4*Districts.level(s,"houses") then
         s.population=s.population+1; s.resources.food=s.resources.food-5
     end
-    if s.day%4==0 then s.threat=math.min(8,s.threat+1) end
+    if s.day%(4+2*Districts.level(s,"watch"))==0 then s.threat=math.min(8,s.threat+1) end
     local messages={}
     for i=#s.missions,1,-1 do
         local m=s.missions[i]
         if m.finish<=s.day then
             local h=find(s.heroes,m.hero); local q=find(content.quests,m.quest)
-            local power=M.hero_power(h,q.id)
+            local power=M.expedition_power(s,h,q.id)
             local difficulty=q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)
             local success=power>=difficulty
             if success then
                 local reward={gold=q.reward.gold,wood=q.reward.wood,food=q.reward.food}
                 if q.id=="wood" and h.id==2 then reward.wood=reward.wood+8 end
-                grant(s,reward); h.xp=h.xp+10
+                grant(s,reward); h.xp=h.xp+10+2*Districts.level(s,"training")
                 if h.xp>=h.level*20 then h.xp=h.xp-h.level*20; h.level=h.level+1 end
                 if q.id=="bandits" then s.threat=math.max(1,s.threat-2) end
                 s.completed_quests=s.completed_quests or {}
@@ -156,6 +174,7 @@ function M.valid(s)
     for _,k in ipairs({"gold","wood","food"}) do if not int(s.resources[k],0) then return false end end
     for _,k in ipairs({"hall","farm","tavern"}) do if not int(s.buildings[k],1,5) then return false end end
     if s.buildings.farm>s.buildings.hall or s.buildings.tavern>s.buildings.hall then return false end
+    if not Districts.valid(s) then return false end
     if not int(s.population,0) or not int(s.threat,1,8) or type(s.news)~="string" then return false end
     if s.workers~=nil then
         if type(s.workers)~="table" then return false end

@@ -1,5 +1,7 @@
 local S=require "core.simulation"
 local Progress=require "core.progression"
+local Districts=require "core.districts"
+local Lore=require "core.lore"
 local C=require "core.content"
 local R=require "visual_core.random"
 local Storage=require "core.storage"
@@ -47,9 +49,9 @@ local function set_page(self,page)
         local first=self.state.heroes[1]
         if first then self.hero=first.id end
     end
-    self.page=page; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.page=page; self.district_page=false; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
-local function select_building(self,id) self.building=id; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
+local function select_building(self,id) self.building=id; self.district_page=false; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
 local function select_quest(self,id)
     self.quest=id; self.panel=true
     local available,reason=S.quest_available(self.state,id)
@@ -57,7 +59,7 @@ local function select_quest(self,id)
     draw(self)
 end
 local function close_panel(self)
-    self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.panel=false; self.district_page=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
 local function back(self)
     if self.exit_prompt then self.exit_prompt=false; draw(self)
@@ -100,6 +102,28 @@ draw=function(self)
         rect(self,640,360,vw,vh,c(.03,.04,.05,.50))
         rect(self,640,380,1120,470,c(.11,.14,.16,.98))
         button(self,1108,586,144,"Закрыть",function() close_panel(self) end)
+        if self.district_page then
+            local page_no=self.district_index or 1
+            local selected=Districts.find(self.district) or Districts.list[1]
+            label(self,390,578,"Новые кварталы",1.08,gold)
+            for i=1,5 do
+                local d=Districts.list[(page_no-1)*5+i]
+                if d then local id=d.id
+                    button(self,390,520-(i-1)*60,535,d.name.." · "..Districts.level(s,id).."/5",function() self.district=id; draw(self) end,selected.id==id)
+                end
+            end
+            button(self,250,198,235,"Основные здания",function() self.district_page=false; draw(self) end)
+            button(self,530,198,235,"Страница "..page_no.."/2",function() self.district_index=3-page_no; self.district=Districts.list[(self.district_index-1)*5+1].id; draw(self) end)
+            local id=selected.id; local level=Districts.level(s,id); local cost=Districts.cost(s,id)
+            label(self,940,524,selected.name,1.08,gold)
+            for i,line in ipairs(selected.lines) do label(self,940,477-(i-1)*28,line,.74) end
+            label(self,940,369,selected.effect,.74,gold)
+            if cost then
+                label(self,940,330,"Ратуша: "..Districts.required_hall(s,id).." · Уровень: "..level,.84)
+                label(self,940,293,cost.gold.." золота / "..cost.wood.." дерева",.82)
+                button(self,940,240,400,level==0 and "Построить" or "Улучшить до "..(level+1),function() action(self,function() return S.upgrade_district(s,id) end) end)
+            else label(self,940,290,"Высшая стадия",.90) end
+        else
         for i,b in ipairs(C.buildings) do
             local id=b.id
             button(self,395+(i-2)*200,560,188,b.name,function() select_building(self,id) end,self.building==id)
@@ -108,8 +132,9 @@ draw=function(self)
         local level=s.buildings[b.id]; local stage=Art.building(b.id,level)
         label(self,395,470,b.name.." · "..stage.title,1.05,gold)
         label(self,395,426,stage.detail,.80)
-        label(self,395,380,b.description,.72)
-        label(self,395,330,"Стадия поселения: "..Art.stage(s.buildings.hall),.90,gold)
+        for i,line in ipairs(Lore.buildings[b.id]) do label(self,395,380-(i-1)*27,line,.77) end
+        label(self,395,270,"Стадия поселения: "..Art.stage(s.buildings.hall),.90,gold)
+        button(self,395,198,420,"Строительство новых кварталов",function() self.district_page=true; draw(self) end)
         if self.workers_page then
             local workers=s.workers or {gold=math.floor(s.population/6),wood=math.floor(s.population/3),food=math.ceil(s.population/2)}
             label(self,975,535,"Занятия жителей",1.14,gold)
@@ -120,9 +145,10 @@ draw=function(self)
                 local id=job.id
                 label(self,1022,y+22,job.name.." · "..workers[job.id],.90)
                 local output
-                if id=="gold" then output="Золото: "..(s.buildings.hall+workers.gold*2).." за ход"
-                elseif id=="wood" then output="Дерево: "..(workers.wood*2).." за ход"
-                else output="Еда: "..math.ceil(s.buildings.farm*workers.food*1.5).." за ход" end
+                local production=S.production(s)
+                if id=="gold" then output="Золото: "..production.gold.." за ход"
+                elseif id=="wood" then output="Дерево: "..production.wood.." за ход"
+                else output="Еда: "..production.food.." за ход" end
                 label(self,1022,y-7,output,.70)
                 button(self,940,y-20,76,"−",function() action(self,function() return S.assign_worker(s,id,-1) end) end)
                 button(self,1104,y-20,76,"+",function() action(self,function() return S.assign_worker(s,id,1) end) end)
@@ -139,8 +165,9 @@ draw=function(self)
             button(self,1022,306,420,"Открыть список героев",function() set_page(self,"heroes") end)
             button(self,1022,245,420,"Распределить жителей",function() self.workers_page=true; draw(self) end)
         end
+        end
         else
-            button(self,640,135,300,"Управление поселением",function() select_building(self,self.building) end)
+            button(self,640,147,300,"Управление поселением",function() select_building(self,self.building) end)
         end
     elseif page=="heroes" then
         label(self,395,592,"Герои поселения",1.15,gold)
@@ -177,7 +204,7 @@ draw=function(self)
                     local status=Progress.equipped(h,slot)==iid and " · надет" or (owned>0 and " · ур. "..owned or "")
                     button(self,395,445-(row-1)*61,650,item.name.." · "..item.rarity..status,function() self.gear_item=iid; draw(self) end,selected.id==iid)
                 end end
-                local iid=selected.id; local owned=Progress.owned(h,iid); local cost=Progress.cost(h,iid)
+                local iid=selected.id; local owned=Progress.owned(h,iid); local cost=S.item_cost(s,Progress.cost(h,iid))
                 label(self,395,245,selected.detail,.74)
                 label(self,395,205,"Сила +"..(selected.power+math.max(0,owned-1)).." · Ратуша "..selected.hall,.85,gold)
                 if cost then
@@ -197,12 +224,12 @@ draw=function(self)
         else
         local id=candidate.art:match("/([^/]+)$")
         if not preview(self,id,395,448,280,230) then label(self,395,448,"Портрет ещё не импортирован",.9) end
-        label(self,395,303,candidate.name.." · "..candidate.role,1,gold)
-        label(self,395,245,candidate.description,.78)
-        label(self,395,180,candidate.talent,.74,gold)
+        label(self,395,320,candidate.name.." · "..candidate.role,1,gold)
+        for i,line in ipairs(Lore.heroes[index]) do label(self,395,290-(i-1)*23,line,.71) end
+        label(self,395,170,candidate.talent,.74,gold)
         local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.."/"..(h.level*20).." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
         if h and h.relic then status=status.." · Осколок дозорного" end
-        label(self,395,208,status,.85)
+        label(self,395,196,status,.80)
         label(self,1022,587,"Таверна",1.15,gold)
         for i,hero in ipairs(C.heroes) do
             local choice=i; local owned=by_id(s.heroes,i)
@@ -246,12 +273,12 @@ draw=function(self)
             end
             if #reports==0 then label(self,395,210,"Отчётов пока нет",.78) end
         else
-            label(self,395,244,q.name,.95,gold)
-            label(self,395,210,q.description,.78)
+            label(self,395,466,q.name,1.08,gold)
+            for i,line in ipairs(Lore.quests[q.id]) do label(self,395,415-(i-1)*32,line,.82) end
         end
         label(self,395,530,"Экспедиции · угроза "..s.threat,1.10,gold)
         for i,h in ipairs(s.heroes) do
-            local id=h.id; local status=h.busy and "в пути" or ("сила "..S.hero_power(h,q.id))
+            local id=h.id; local status=h.busy and "в пути" or ("сила "..S.expedition_power(s,h,q.id))
             if h.busy then for _,m in ipairs(s.missions) do if m.hero==id then status="осталось "..(m.finish-s.day).." дн." end end end
             button(self,1022,533-(i-1)*53,420,C.heroes[id].name.." · "..status,function() self.hero=id; draw(self) end,self.hero==id)
         end
@@ -265,7 +292,7 @@ draw=function(self)
         if q.id=="wood" and s.completed_quests.wood then label(self,1022,285,"Способность Миры даёт ещё 8 дерева",.74,gold) end
         local available=S.quest_available(s,q.id)
         if #s.heroes>0 then
-            button(self,1022,254,420,available and "Отправить за 3 еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
+            button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
         button(self,1022,205,420,self.journal and "К заданию" or "Журнал экспедиций",function() self.journal=not self.journal; draw(self) end)
         end

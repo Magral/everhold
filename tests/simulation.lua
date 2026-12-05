@@ -56,3 +56,21 @@ hero.equipment.armor="blade"; assert(not S.valid(s)); hero.equipment.armor=nil
 hero.skills.combat=2; assert(not S.valid(s)); hero.skills.combat=1
 hero.inventory.blade=6; assert(not S.valid(s)); hero.inventory.blade=2; assert(S.valid(s))
 print("EVERHOLD: развитие героев, покупка, улучшение и валидация экипировки проверены")
+
+-- EV-R03: optional town districts and actual economic effects.
+local D=require "core.districts"
+s=fresh(); assert(#D.list==9 and D.valid(s))
+assert(S.upgrade_district(s,"sawmill")); assert(D.level(s,"sawmill")==1)
+assert(S.production(s).wood==7 and S.valid(s))
+assert(not S.upgrade_district(s,"watch")); assert(not S.upgrade_district(s,"sawmill"))
+local w=s.resources.wood; S.advance(s); assert(s.resources.wood==w+7)
+s.resources.gold=10000; s.resources.wood=10000
+assert(S.upgrade(s,"hall")); assert(S.upgrade_district(s,"watch")); assert(S.upgrade_district(s,"houses"))
+assert(S.upgrade_district(s,"smithy")); assert(S.upgrade_district(s,"herbalist")); assert(S.upgrade_district(s,"training"))
+assert(S.expedition_food(s)==2); assert(S.item_cost(s,{gold=100,wood=100}).gold==95)
+assert(S.hire(s,1)); complete_mission(s,1,"wood"); assert(s.heroes[1].xp==12)
+assert(S.upgrade(s,"hall")); assert(S.upgrade_district(s,"shrine"))
+assert(S.expedition_power(s,s.heroes[1],"wood")==S.hero_power(s.heroes[1],"wood")+1)
+assert(S.valid(s)); s.districts.shred=1; assert(not S.valid(s)); s.districts.shred=nil
+s.districts.watch=4; assert(not S.valid(s)); s.districts.watch=1; assert(S.valid(s))
+print("EVERHOLD: кварталы и влияние на экономику, походы и снаряжение проверены")
