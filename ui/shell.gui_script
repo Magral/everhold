@@ -49,21 +49,22 @@ local function set_page(self,page)
         local first=self.state.heroes[1]
         if first then self.hero=first.id end
     end
-    self.page=page; self.district_page=false; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.page=page; self.reading=nil; self.district_page=false; self.hero_tab="profile"; self.panel=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
 local function select_building(self,id) self.building=id; self.district_page=false; self.panel=true; self.workers_page=false; self.notice=nil; draw(self) end
 local function select_quest(self,id)
-    self.quest=id; self.panel=true
+    self.quest=id; self.reading=nil; self.journal=false; self.panel=true
     local available,reason=S.quest_available(self.state,id)
     self.notice=available and nil or reason
     draw(self)
 end
 local function close_panel(self)
-    self.panel=false; self.district_page=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
+    self.panel=false; self.reading=nil; self.district_page=false; self.workers_page=false; self.journal=false; self.notice=nil; draw(self)
 end
 local function back(self)
     if self.exit_prompt then self.exit_prompt=false; draw(self)
     elseif self.page=="heroes" and self.hero_tab~="profile" then self.hero_tab="profile"; draw(self)
+    elseif self.reading=="quest" then self.reading=nil; draw(self)
     elseif self.panel then close_panel(self)
     elseif self.page~="town" then set_page(self,"town")
     else self.exit_prompt=true; self.notice=nil; draw(self) end
@@ -262,9 +263,12 @@ draw=function(self)
             end
         end
         if not self.panel then
-            button(self,640,594,410,C.regions[region],function() self.region=region%#C.regions+1; draw(self) end)
+            button(self,640,594,410,C.regions[region],function() self.panel=true; self.reading="region"; draw(self) end)
             button(self,395,594,70,"‹",function() self.region=(region-2)%#C.regions+1; draw(self) end)
             button(self,885,594,70,"›",function() self.region=region%#C.regions+1; draw(self) end)
+            rect(self,640,172,1110,64,c(.08,.10,.12,.94))
+            label(self,640,185,Lore.regions[region].teaser,.83,paper)
+            button(self,640,149,300,"Об истории области",function() self.panel=true; self.reading="region"; draw(self) end)
         end
         if self.panel then
             self.buttons={}
@@ -272,6 +276,20 @@ draw=function(self)
             rect(self,640,380,1190,470,c(.11,.14,.16,.98))
             button(self,1108,586,144,"Закрыть",function() close_panel(self) end)
         local q=by_id(C.quests,self.quest) or C.quests[1]
+        if self.reading=="region" or self.reading=="quest" then
+            local reading_region=self.reading=="region"
+            local info=Lore.regions[region]
+            label(self,640,545,reading_region and C.regions[region] or q.name,1.30,gold)
+            label(self,640,506,reading_region and "История и особенности области" or "История и цель экспедиции",.95,gold)
+            local lines=reading_region and info.lines or Lore.quest_history[q.id]
+            for i,line in ipairs(lines) do label(self,640,468-(i-1)*30,line,.92,paper) end
+            if reading_region then
+                label(self,640,218,info.resources,.79,gold)
+                label(self,640,190,info.danger,.79)
+            else
+                button(self,640,191,390,"К условиям экспедиции",function() self.reading=nil; draw(self) end)
+            end
+        else
         if self.journal then
             local reports=s.reports or {}
             label(self,395,244,"Последние экспедиции",.95,gold)
@@ -283,6 +301,7 @@ draw=function(self)
         else
             label(self,395,466,q.name,1.08,gold)
             for i,line in ipairs(Lore.quests[q.id]) do label(self,395,415-(i-1)*32,line,.82) end
+            button(self,395,175,450,"Читать полную историю задания",function() self.reading="quest"; draw(self) end)
         end
         label(self,395,530,"Экспедиции · угроза "..s.threat,1.10,gold)
         for i,h in ipairs(s.heroes) do
@@ -305,6 +324,7 @@ draw=function(self)
             button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s,q.id).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
         button(self,1022,205,420,self.journal and "К заданию" or "Журнал экспедиций",function() self.journal=not self.journal; draw(self) end)
+        end
         end
     end
     rect(self,640,682,vw,76,c(.08,.10,.12,.92))

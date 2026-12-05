@@ -58,3 +58,16 @@ for _,b in ipairs(C.buildings) do
  for i=1,5 do local a=Art.building(b.id,i); assert(a.anchor[1]==first.anchor[1] and a.anchor[2]==first.anchor[2] and #a.title>0 and #a.detail>0) end
 end
 print("EVERHOLD: миграция, восстановление, ошибка записи, кампания и каталог игровых идентификаторов проверены")
+
+-- Literary coverage is mandatory for each region and quest.
+local Lore=require "core.lore"
+assert(#Lore.regions==#C.regions)
+for i,r in ipairs(Lore.regions) do
+ assert(#r.teaser>30 and #r.lines==8 and #r.resources>15 and #r.danger>15)
+ for _,line in ipairs(r.lines) do assert(#line>20) end
+end
+for _,q in ipairs(C.quests) do
+ assert(#Lore.quests[q.id]>=3 and #Lore.quest_history[q.id]==8)
+ for _,line in ipairs(Lore.quest_history[q.id]) do assert(#line>20) end
+end
+print("EVERHOLD: истории 4 областей и 12 заданий проверены на полноту")
