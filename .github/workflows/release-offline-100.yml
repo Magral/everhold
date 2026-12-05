@@ -1,0 +1,74 @@
+name: Everhold 1.0.0 offline signed release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-offline-100.yml']
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: everhold-release-100
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Magral/everhold'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CERT_SHA: 9d84fdfc72ffe00813eded9b4de6af816ce6d074a0eec300cfe3bd02d11d9e10
+      SIGNATURE_BLOCK_GZIP: 'H4sIAAAAAAAC//shzwAGFawQWqqds7AAyM4BYj1mBgYdoJgGEDMzMjAoAGlPtrhrJ6cfZrlb/iygSvuch9aa45cXLNn7bvo0Ec2+C+rXvzExMHwCYoMmpncGTYzXFjAzMTIxcTK0zZU87v/A8IQBLxunVptH23deRkYeVgYDFUN+oBBzKAuXMJtvYnpRYo6hoAE/SIBZmMO1LLUoIz8nxUBBnNfIzNDIwNTAzMTUxCJKgh/INjEwMTKCChBpThOjErIDGFkZmJsY+YGOZeRiamJkZFj6sV1n2iqlipKfhw7LCDWZrK15WJTBn/67fF3ixeMyu/N+in3im/ppW8Okz5WvE90EbnTwdYZeONfpKXxLdaFlo9/ta99to3wN7jz0ajy7QEL57g71A4/2fliUe3j2sZkfz8t9iU8tb3njeXPejQ/aW/vef4/rKFO+PXOPYMvDia+3RiecPSz4du3PpMj8muKZb5wTvFo+fre6ed3x5TTn1gW9bz71B1wK0Lm91WdDT5HrEd5lmjX8m/LX5ZWt6Zc6Z+3IqruHcfZxuy6DxzGGChvWrUmrOb897Pb18hcqf2/v3225et3Mw38X1pzS1y+KW/yay1LVf5PDyhUnfmf5u7e/OMkxX+Bjzab9Gx/MZgJGM+NiRQN5A1lg0MnysYixiLBpMSwsbjD9rhS6YUe67VvTFWrBKmixyAwKuxLJnTpF83nz1+QXLm+UFTtTkKzb3nJqxZmDuVfLykoEn/QXJcdc+6z68DDTlrMWhivez6pdmPS/MGRX3L+VjrrnXSUFHwipLDoXuCp2SX/+JcbK5+zhk+qE13b/sBFa/mHhNOmDCZrSpXlyZkkqLSv565imXvl7S3/76YRKxXfbL4T3ppjPvunlpfLliv5vhgOXki8uS83eoL+yQcFjzorjsx0/9S3UMr3UMHnZ140PlyltqjTw53m/tXDDf6ftO/h71GrU8jvXP9tU9t7/9G0Bt0c/NKV/mhitM7jBxKV69eH0VR9OheS69Kzg6Z3gUCHOnNmwOsPhmmcKh9suPV5hJeaTP72jju1LcmR5BMo9PMBcwsEIyS0MQDzzP/u16uq44PTKzYvVloctzv1uqF25viN7/xre7L2Fn53V5wnMO9W0b13Xa6OvL610xWWPhlzpdLEKOnLwVsx6gXVRdVP+bnpu5RNzw19ondTEloscGm9uaTh2/xS95Ka4T0Zy/duoKdqnte2ueG9LVj9bskauupXVwe3aT7ZbS+/5Tzy49V6R1ZSGuCYFLbV552SPP//pk1Y/d92WC06Pv1Z0eU7qeRl/uTR1tfJftWXxTgamRwsTIy6+MTo5Y/vm8nWeW2Yfls9dXbdi+bqFQbOnLAo6K9AcJZbWt+Cq67Ip+WuW63IEBzE/ljQR5Jr93SB15ylzRS+erGeBZROijsjrhmV8SvYzsPtVvVWNEVQSjGY6wpkuQgpS/panFjkxjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRQAD8gM7zOwZ4KwRnpis45eQnZyuYGAEAbEc6yQAgAAA='
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm tested source is unchanged
+        run: |
+          set -euo pipefail
+          git diff --exit-code 4ce7016d1e4fc07f3e435aff9a9d02c43d3b6943 HEAD -- . ':!.github/workflows/release.yml' ':!.github/workflows/release-offline-100.yml' ':!docs/android-signing-certificate.sha256'
+          test "$(cat docs/android-signing-certificate.sha256)" = "$CERT_SHA"
+          test "$(sed -n 's/^version = //p' game.project)" = 1.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Everhold-Android-ARM64
+          run-id: 47468624483
+          github-token: ${{ github.token }}
+          path: transfer
+      - name: Reconstruct offline signed APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import hashlib, gzip, base64, os, pathlib, zipfile
+          b = pathlib.Path('transfer/EVERHOLD.apk').read_bytes()
+          assert hashlib.sha256(b).hexdigest() == '83f886d286f17ccf227c1468c49b7433512b497c574e282bbf207bb45b1385b7'
+          block = gzip.decompress(base64.b64decode(os.environ['SIGNATURE_BLOCK_GZIP'], validate=True))
+          assert len(block) == 8192
+          out = b[:15859712] + block + b[15867904:]
+          assert hashlib.sha256(out).hexdigest() == '3e416c31c15f2e59a567f5b8a47eb046293c83696673534ac07de4e5f236b1e6'
+          p = pathlib.Path('dist/Everhold-1.0.0-Android-ARM64.apk')
+          p.write_bytes(out)
+          with zipfile.ZipFile(p) as z:
+              native = [n for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')]
+              assert native and all(n.startswith('lib/arm64-v8a/') for n in native)
+          PY
+      - name: Verify Android signature and metadata
+        run: |
+          set -euo pipefail
+          APK=dist/Everhold-1.0.0-Android-ARM64.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          AAPT="$(dirname "$APKSIGNER")/aapt"
+          "$APKSIGNER" verify --min-sdk-version 26 --verbose --print-certs "$APK" | tee verify.txt
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' verify.txt
+          grep -Fx 'Number of signers: 1' verify.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $CERT_SHA" verify.txt
+          "$AAPT" dump badging "$APK" | grep -F "package: name='org.magral.everhold' versionCode='100' versionName='1.0.0'"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - name: Publish stable release
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 1; fi
+          if git ls-remote --exit-code --tags origin refs/tags/v1.0.0 >/dev/null 2>&1; then exit 1; fi
+          gh release create v1.0.0 dist/Everhold-1.0.0-Android-ARM64.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Everhold 1.0.0' --latest --notes 'Первая стабильная версия для Android ARM64. Кампания, развитие поселения, герои и экспедиции. APK подписан отдельным постоянным ключом Everhold. Проверка на Poco X8 Pro предстоит.'
