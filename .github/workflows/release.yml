@@ -1,0 +1,73 @@
+name: Android release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  tests:
+    if: github.ref_name == 'v1.0.0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Fetch pinned Visual-Core save module
+        run: |
+          PIN=$(sed -n 's|^dependencies#0 = https://github.com/Magral/Defold-Visual-Core/archive/\([0-9a-f]*\).zip$|\1|p' game.project)
+          test "${#PIN}" = 40
+          mkdir -p visual_core
+          curl --fail --retry 3 -sSL "https://raw.githubusercontent.com/Magral/Defold-Visual-Core/$PIN/visual_core/save_slots.lua" -o visual_core/save_slots.lua
+      - run: lua5.1 tests/simulation.lua
+      - run: lua5.1 tests/storage_art.lua
+      - run: lua5.1 tests/preview.lua
+      - run: lua5.1 tests/town_scene.lua
+      - run: luac5.1 -p ui/shell.gui_script
+      - run: python3 tools/unpack_art.py
+  android:
+    if: github.ref_name == 'v1.0.0'
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Require release signing credentials
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test "$(sed -n 's/^version = //p' game.project)" = '1.0.0'
+          test "$(sed -n 's/^version_code = //p' game.project)" = '100'
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/everhold-release.jks"
+      - name: Build signed Android ARM64 APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 tools/unpack_art.py
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bob.jar" https://github.com/defold/defold/releases/download/1.14.1/bob.jar
+          java -jar "$RUNNER_TEMP/bob.jar" --version | grep 'version: 1\.14\.1 '
+          java -jar "$RUNNER_TEMP/bob.jar" --platform arm64-android --architectures arm64-android \
+            --variant release --archive --bundle-format apk --bundle-output "$RUNNER_TEMP/everhold" \
+            --keystore "$RUNNER_TEMP/everhold-release.jks" \
+            --keystore-pass "$ANDROID_KEYSTORE_PASSWORD" --keystore-alias "$ANDROID_KEY_ALIAS" \
+            --key-pass "$ANDROID_KEY_PASSWORD" resolve build bundle
+          APK="$RUNNER_TEMP/everhold/EVERHOLD/EVERHOLD.apk"
+          test -s "$APK"
+          jarsigner -verify -strict "$APK"
+          mkdir -p dist
+          cp "$APK" dist/Everhold-1.0.0-Android-ARM64.apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.0.0 dist/Everhold-1.0.0-Android-ARM64.apk --title "Everhold 1.0.0" --generate-notes
