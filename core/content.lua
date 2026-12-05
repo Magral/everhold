@@ -8,6 +8,15 @@ M.heroes = {
     {name="Эдрик", role="Рыцарь", power=10, art="hero/edric", description="Бывший стражник, верный своему слову.", talent="Получает +3 силы против разбойников и стражей."},
     {name="Мира", role="Следопыт", power=8, art="hero/mira", description="Знает лесные тропы и тайники путников.", talent="Находит +8 дерева, +2 силы против вожака и +3 у руин."},
     {name="Терен", role="Маг", power=12, art="hero/teren", description="Хранитель фрагментов утраченного знания.", talent="Получает +4 силы при исследовании руин."},
+    {name="Бренн",role="Дружинник",power=11,art="hero/brenn",portrait_pending=true,hall=1,hire_gold=30,hire_food=6,specialty="Горные изгнанники",bonus=3,description="Бренн вырос в семье кузнеца у северных перевалов.",talent="+3 силы против горных изгнанников."},
+    {name="Лисса",role="Травница",power=9,art="hero/lissa",portrait_pending=true,hall=1,hire_gold=28,hire_food=5,specialty="Круг тростника",bonus=4,description="Лисса изучала лечебные травы у речных деревень.",talent="+4 силы против Круга тростника."},
+    {name="Освин",role="Наёмник",power=12,art="hero/oswin",portrait_pending=true,hall=2,hire_gold=45,hire_food=7,specialty="Красные знамена",bonus=4,description="Освин охранял обозы вместе с будущими людьми Крага.",talent="+4 силы против Красных знамён."},
+    {name="Селена",role="Жрица",power=11,art="hero/selene",portrait_pending=true,hall=2,hire_gold=44,hire_food=6,specialty="Орден Пепла",bonus=5,description="Селена служила в святилище до исчезновения его хранителей.",talent="+5 силы против Ордена Пепла."},
+    {name="Гаррет",role="Разведчик",power=12,art="hero/garret",portrait_pending=true,hall=2,hire_gold=42,hire_food=6,specialty="Дикая чаща",bonus=4,description="Гаррет водил караваны через леса и речные низины.",talent="+4 силы против обитателей Дикой чащи."},
+    {name="Ирса",role="Дружинник",power=15,art="hero/yrsa",portrait_pending=true,hall=3,hire_gold=68,hire_food=8,specialty="Горные изгнанники",bonus=5,description="Ирса родилась в крепости среди высоких скал.",talent="+5 силы против горных изгнанников."},
+    {name="Маэлис",role="Маг",power=14,art="hero/maelis",portrait_pending=true,hall=3,hire_gold=72,hire_food=8,specialty="Круг тростника",bonus=5,description="Маэлис изучала грозовые явления в старых башнях.",talent="+5 силы против Круга тростника."},
+    {name="Родерик",role="Рыцарь",power=16,art="hero/roderic",portrait_pending=true,hall=4,hire_gold=95,hire_food=10,specialty="Орден Пепла",bonus=6,description="Родерик унаследовал лишь герб разрушенного дома.",talent="+6 силы против Ордена Пепла."},
+    {name="Весна",role="Следопыт",power=15,art="hero/vesna",portrait_pending=true,hall=4,hire_gold=90,hire_food=9,specialty="Красные знамена",bonus=6,description="Весна выросла в деревне у разбитого моста.",talent="+6 силы против Красных знамён."},
 }
 M.relics = {
     watch_shard={name="Осколок старого дозора",power=2,description="Рунический камень, усиливающий отряд."},

@@ -174,7 +174,6 @@ draw=function(self)
             button(self,640,147,300,"Управление поселением",function() select_building(self,self.building) end)
         end
     elseif page=="heroes" then
-        label(self,395,592,"Герои поселения",1.15,gold)
         local index=self.hero or 1; local candidate=C.heroes[index]
         local h=by_id(s.heroes,index)
         if h and self.hero_tab~="profile" then
@@ -236,31 +235,55 @@ draw=function(self)
             end
         else
         local id=candidate.art:match("/([^/]+)$")
-        if not preview(self,id,395,448,280,230) then label(self,395,448,"Портрет ещё не импортирован",.9) end
+        if not preview(self,id,395,448,280,230) then
+            rect(self,395,448,260,185,c(.12,.17,.19))
+            label(self,395,462,candidate.role,1.22,gold)
+            label(self,395,418,"Портрет ожидает художника",.74)
+        end
         label(self,395,320,candidate.name.." · "..candidate.role,1,gold)
         for i,line in ipairs(Lore.heroes[index]) do label(self,395,290-(i-1)*23,line,.71) end
         label(self,395,170,candidate.talent,.74,gold)
         local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.."/"..(h.level*20).." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
         if h and h.relic then status=status.." · Осколок дозорного" end
         label(self,395,196,status,.80)
-        label(self,1022,587,"Таверна",1.15,gold)
-        for i,hero in ipairs(C.heroes) do
-            local choice=i; local owned=by_id(s.heroes,i)
-            button(self,1022,533-(i-1)*60,420,hero.name.." · "..(owned and "в отряде" or "кандидат"),function() self.hero=choice; draw(self) end,index==i)
+        label(self,1022,587,"Таверна · "..#s.heroes.."/"..(s.buildings.tavern+1),1.10,gold)
+        local roster= self.owned_only and s.heroes or C.heroes
+        local ids={}
+        for i,entry in ipairs(roster) do ids[#ids+1]=self.owned_only and entry.id or i end
+        local pages=math.max(1,math.ceil(#ids/3))
+        local page_no=math.max(1,math.min(pages,self.hero_page or 1)); self.hero_page=page_no
+        button(self,1022,546,420,self.owned_only and "Показать всех кандидатов" or "Показать нанятых",function()
+            self.owned_only=not self.owned_only; self.hero_page=1
+            if self.owned_only and s.heroes[1] then self.hero=s.heroes[1].id end
+            draw(self)
+        end)
+        for i=1,3 do
+            local choice=ids[(page_no-1)*3+i]
+            if choice then
+                local hero=C.heroes[choice]; local owned=by_id(s.heroes,choice)
+                local status=owned and "в отряде" or ((hero.hall or 1)>s.buildings.tavern and "закрыт" or "кандидат")
+                button(self,1022,494-(i-1)*46,420,hero.name.." · "..status,function() self.hero=choice; draw(self) end,index==choice)
+            end
         end
-        if not h and #s.heroes < s.buildings.tavern + 1 then
-            label(self,1022,325,"Стоимость: 25 золота и 5 еды",.85)
-            button(self,1022,270,420,"Нанять",function() action(self,function() return S.hire(s,index) end) end)
-        elseif not h and s.buildings.tavern < s.buildings.hall then
-            label(self,1022,325,"Таверна вмещает "..(s.buildings.tavern+1).." героев",.85)
-            button(self,1022,270,420,"Улучшить таверну",function() action(self,function() return S.upgrade(s,"tavern") end) end)
+        button(self,897,350,112,"‹",function() self.hero_page=math.max(1,page_no-1); draw(self) end)
+        label(self,1022,350,page_no.." / "..pages,.82)
+        button(self,1147,350,112,"›",function() self.hero_page=math.min(pages,page_no+1); draw(self) end)
+        local available,reason=S.hire_available(s,index)
+        if not h and available then
+            local cost=S.hire_cost(index)
+            label(self,1022,306,cost.gold.." золота / "..cost.food.." еды",.85)
+            button(self,1022,255,420,"Нанять",function() action(self,function() return S.hire(s,index) end) end)
         elseif not h then
-            label(self,1022,325,"Сначала улучшите ратушу",.85)
-            button(self,1022,270,420,"К ратуше",function() self.building="hall"; set_page(self,"town") end)
+            label(self,1022,306,reason,.82,gold)
+            if s.buildings.tavern<s.buildings.hall then
+                button(self,1022,255,420,"Улучшить таверну",function() action(self,function() return S.upgrade(s,"tavern") end) end)
+            elseif s.buildings.hall<5 then
+                button(self,1022,255,420,"К ратуше",function() self.building="hall"; set_page(self,"town"); select_building(self,"hall") end)
+            end
         else
-            button(self,1022,318,420,"Развитие навыков",function() self.hero_tab="skills"; draw(self) end)
-            button(self,1022,263,420,"Экипировка",function() self.hero_tab="gear"; draw(self) end)
-            button(self,1022,208,420,"К карте заданий",function() set_page(self,"map") end)
+            button(self,1022,301,420,"Развитие навыков",function() self.hero_tab="skills"; draw(self) end)
+            button(self,1022,251,420,"Экипировка",function() self.hero_tab="gear"; draw(self) end)
+            button(self,1022,201,420,"К карте заданий",function() set_page(self,"map") end)
         end
         end
     else
@@ -345,24 +368,33 @@ draw=function(self)
             button(self,395,175,450,"Читать полную историю задания",function() self.reading="quest"; draw(self) end)
         end
         label(self,395,530,"Экспедиции · угроза "..s.threat,1.10,gold)
-        for i,h in ipairs(s.heroes) do
+        local pages=math.max(1,math.ceil(#s.heroes/3)); local mp=math.max(1,math.min(pages,self.mission_hero_page or 1)); self.mission_hero_page=mp
+        for i=1,3 do
+            local h=s.heroes[(mp-1)*3+i]
+            if h then
             local id=h.id; local status=h.busy and "в пути" or ("сила "..S.expedition_power(s,h,q.id))
             if h.busy then for _,m in ipairs(s.missions) do if m.hero==id then status="осталось "..(m.finish-s.day).." дн." end end end
-            button(self,1022,533-(i-1)*53,420,C.heroes[id].name.." · "..status,function() self.hero=id; draw(self) end,self.hero==id)
+            button(self,1022,557-(i-1)*46,420,C.heroes[id].name.." · "..status,function() self.hero=id; draw(self) end,self.hero==id)
+            end
+        end
+        if pages>1 then
+            button(self,898,420,112,"‹",function() self.mission_hero_page=math.max(1,mp-1); draw(self) end)
+            label(self,1022,420,mp.." / "..pages,.78)
+            button(self,1146,420,112,"›",function() self.mission_hero_page=math.min(pages,mp+1); draw(self) end)
         end
         if #s.heroes==0 then
             button(self,1022,533,420,"Нанять героя в таверне",function() set_page(self,"heroes") end)
         end
-        button(self,1022,392,420,q.opponent.." · Сведения",function() self.reading="foe"; draw(self) end)
-        label(self,1022,360,q.faction,.73,gold)
-        label(self,1022,333,"Путь: "..q.days.." дн. · Опасность: "..(S.quest_difficulty(s,q.id)),.87)
-        label(self,1022,301,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер. / "..(q.reward.food or 0).." еды",.85)
+        button(self,1022,376,420,q.opponent.." · Сведения",function() self.reading="foe"; draw(self) end)
+        label(self,1022,344,q.faction,.73,gold)
+        label(self,1022,320,"Путь: "..q.days.." дн. · Опасность: "..(S.quest_difficulty(s,q.id)),.87)
+        label(self,1022,291,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер. / "..(q.reward.food or 0).." еды",.85)
 
         local available,reason=S.quest_available(s,q.id)
         if not available then label(self,395,264,reason,.77,gold) end
         label(self,395,225,"Опыт за успех: "..(q.xp or 10),.85)
         if #s.heroes>0 then
-            button(self,1022,254,420,available and "Отправить за "..S.expedition_food(s,q.id).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
+            button(self,1022,254,420,available and "Отправить · "..(C.heroes[self.hero] and C.heroes[self.hero].name or "герой").." · "..S.expedition_food(s,q.id).." еды" or "Экспедиция недоступна",function() action(self,function() return S.dispatch(s,self.hero,q.id) end) end)
         end
         button(self,1022,205,420,"Хроника экспедиций",function() self.reading="chronicle"; self.report_index=nil; draw(self) end)
         end

@@ -46,10 +46,10 @@ assert(S.campaign_complete(finished))
 finished.ruins_cleared_on=finished.day+1
 assert(not S.valid(finished))
 local seen={}
-local list=Art.manifest(C); assert(#list==20+#C.quests)
+local list=Art.manifest(C); assert(#list==17+#C.heroes+#C.quests)
 for _,a in ipairs(list) do
  assert(not seen[a.id]); seen[a.id]=true
- assert(a.status=="prototype" and a.resource)
+ assert((a.status=="prototype" or (a.kind=="portrait" and a.status=="missing")) and a.resource)
 end
 for _,quest in ipairs(C.quests) do assert(quest.map and quest.map.x>0 and quest.map.x<1 and quest.map.y>0 and quest.map.y<1 and #quest.map_label>0) end
 assert(C.quests[1].map.x<C.quests[2].map.x and C.quests[2].map.x<C.quests[3].map.x)
@@ -82,3 +82,12 @@ local saved=Store.open(backend,{"chron.a","chron.b"},"unused",initial)
 assert(saved:save(cs)); local _,loaded=Store.open(backend,{"chron.a","chron.b"},"unused",initial)
 assert(loaded.chronicle[1].quest=="wood" and loaded.chronicle[1].reward.wood==24 and S.valid(loaded))
 print("EVERHOLD: покрытие бестиария, предметов и сохранение хроники проверены")
+
+assert(#C.heroes==12 and #Lore.heroes==#C.heroes)
+local classes={}
+for i,h in ipairs(C.heroes) do
+ classes[h.role]=true; assert(#Lore.heroes[i]==4 and #h.talent>20)
+ if i>3 then assert(h.portrait_pending and Chronicle.factions[h.specialty] and h.bonus>0) end
+end
+local class_count=0; for _ in pairs(classes) do class_count=class_count+1 end
+assert(class_count==8)

@@ -110,3 +110,20 @@ s=fresh(); assert(S.hire(s,3)); s.resources.food=10000
 for i=1,45 do complete_mission(s,3,"wood"); assert(S.valid(s)) end
 assert(#s.chronicle==Ch.limit and #s.reports==5)
 print("EVERHOLD: структурированная хроника, фактические награды и лимит проверены")
+
+-- Expanded roster preserves original hero IDs and prices.
+s=fresh(); assert(S.hire_cost(1).gold==25 and S.hire_cost(4).gold==30)
+assert(not S.hire(s,6)); assert(S.hire(s,4)); assert(S.hire(s,5))
+assert(not S.hire(s,1)); assert(S.valid(s))
+assert(S.hero_power(s.heroes[1],"quarry")==14 and S.hero_power(s.heroes[1],"wood")==11)
+assert(S.hero_power(s.heroes[2],"marsh")==13)
+s.resources.gold=10000; s.resources.wood=10000; s.resources.food=10000
+assert(S.upgrade(s,"hall")); assert(S.upgrade(s,"tavern")); assert(S.hire(s,6))
+assert(S.hero_power(s.heroes[3],"bandits")==16 and S.hero_power(s.heroes[3],"ruins")==12)
+assert(S.valid(s)); assert(not S.hire(s,6))
+for _,id in ipairs({7,8,9,10,11,12}) do
+ local v=fresh(); v.buildings.hall=5; v.buildings.tavern=5
+ v.resources.gold=10000; v.resources.food=10000
+ assert(S.hire(v,id) and S.valid(v)); complete_mission(v,id,"wood"); assert(v.completed_quests.wood and S.valid(v))
+end
+print("EVERHOLD: расширенный состав, условия найма и специализации проверены")

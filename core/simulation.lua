@@ -67,11 +67,21 @@ function M.quest_available(s,quest_id)
     end
     return true
 end
-function M.hire(s,index)
-    if #s.heroes>=s.buildings.tavern+1 then return false,"Таверна заполнена" end
+function M.hire_cost(index)
+    local h=content.heroes[index]; if not h then return nil end
+    return {gold=h.hire_gold or 25,food=h.hire_food or 5}
+end
+function M.hire_available(s,index)
     local h=content.heroes[index]; if not h then return false,"Нет кандидата" end
     for _,hero in ipairs(s.heroes) do if hero.id==index then return false,"Уже нанят" end end
-    if not pay(s,{gold=25,food=5}) then return false,"Недостаточно припасов" end
+    if s.buildings.tavern<(h.hall or 1) then return false,"Нужна таверна уровня "..h.hall end
+    if #s.heroes>=s.buildings.tavern+1 then return false,"Таверна заполнена" end
+    return true
+end
+function M.hire(s,index)
+    local ok,reason=M.hire_available(s,index); if not ok then return false,reason end
+    local h=content.heroes[index]
+    if not pay(s,M.hire_cost(index)) then return false,"Недостаточно припасов" end
     s.heroes[#s.heroes+1]={id=index,level=1,xp=0,busy=false}; s.news=h.name.." присоединился к городу"; return true
 end
 function M.expedition_food(s,quest_id)
@@ -122,6 +132,9 @@ function M.hero_power(hero,quest_id)
     if quest_id=="bandits" and hero.id==2 then power=power+2 end
     if quest_id=="ruins" and (hero.id==1 or hero.id==2) then power=power+3 end
     if quest_id=="ruins" and hero.id==3 then power=power+4 end
+    local candidate=content.heroes[hero.id]
+    local mission=find(content.quests,quest_id)
+    if mission and candidate.specialty==mission.faction then power=power+(candidate.bonus or 0) end
     local relic=content.relics[hero.relic]
     if relic then power=power+relic.power end
     return power+Progress.bonus(hero,quest_id)
