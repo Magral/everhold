@@ -162,6 +162,8 @@ draw=function(self)
         if #s.heroes==0 then
             button(self,1022,533,420,"Нанять героя в таверне",function() set_page(self,"heroes") end)
         end
+        label(self,1022,401,"Противник · "..q.opponent,.76,gold)
+        label(self,1022,380,"Фракция · "..q.faction,.76)
         label(self,1022,355,"Путь: "..q.days.." дн. · Опасность: "..(q.difficulty+(q.id=="bandits" and math.max(0,s.threat-1) or 0)),.87)
         label(self,1022,317,"Награда: "..q.reward.gold.." зол. / "..q.reward.wood.." дер.",.85)
         if q.id=="wood" and s.completed_quests.wood then label(self,1022,285,"Способность Миры даёт ещё 8 дерева",.74,gold) end

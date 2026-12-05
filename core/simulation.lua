@@ -120,7 +120,7 @@ function M.advance(s)
                 end
             end
             h.busy=false; table.remove(s.missions,i)
-            messages[#messages+1]=success and q.success or (q.name..": отряд отступил")
+            messages[#messages+1]=success and q.success or q.failure
         end
     end
     s.news=#messages>0 and table.concat(messages,"; ") or "Наступил день "..s.day
