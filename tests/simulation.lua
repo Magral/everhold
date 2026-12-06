@@ -127,3 +127,23 @@ for _,id in ipairs({7,8,9,10,11,12}) do
  assert(S.hire(v,id) and S.valid(v)); complete_mission(v,id,"wood"); assert(v.completed_quests.wood and S.valid(v))
 end
 print("EVERHOLD: расширенный состав, условия найма и специализации проверены")
+
+
+-- A full tavern can rotate its heroes without resetting progression.
+s=fresh(); s.resources.gold=10000; s.resources.food=10000; s.resources.wood=10000
+assert(S.hire(s,1)); assert(S.hire(s,2)); assert(not S.hire(s,4))
+assert(S.dispatch(s,1,"wood")); assert(not S.reserve_hero(s,1))
+S.advance(s); S.advance(s)
+local retained=s.heroes[1]; assert(S.purchase_item(s,1,"blade"))
+local old_xp=retained.xp; local old_gold=s.resources.gold
+assert(S.reserve_hero(s,1)); assert(s.reserve[1]==retained and S.valid(s))
+assert(not S.hire(s,1)); assert(not S.dispatch(s,1,"wood"))
+assert(S.hire(s,4)); assert(not S.recall_hero(s,1))
+assert(S.reserve_hero(s,4)); local before=s.resources.gold
+assert(S.recall_hero(s,1)); assert(s.resources.gold==before)
+assert(s.heroes[2]==retained and retained.xp==old_xp and retained.inventory.blade==1 and retained.equipment.weapon=="blade")
+assert(S.valid(s)); assert(not S.recall_hero(s,1))
+s.reserve[1].busy=true; assert(not S.valid(s)); s.reserve[1].busy=false
+s.reserve[1].id=1; assert(not S.valid(s)); s.reserve[1].id=4
+assert(S.valid(s))
+print("EVERHOLD: резерв, ротация и сохранение развития проверены")

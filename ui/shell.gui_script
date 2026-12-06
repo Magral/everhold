@@ -176,6 +176,7 @@ draw=function(self)
     elseif page=="heroes" then
         local index=self.hero or 1; local candidate=C.heroes[index]
         local h=by_id(s.heroes,index)
+        local reserve=by_id(s.reserve or {},index)
         if h and self.hero_tab~="profile" then
             local tab=self.hero_tab
             label(self,395,592,candidate.name.." · "..candidate.role,1.10,gold)
@@ -243,13 +244,15 @@ draw=function(self)
         label(self,395,320,candidate.name.." · "..candidate.role,1,gold)
         for i,line in ipairs(Lore.heroes[index]) do label(self,395,290-(i-1)*23,line,.71) end
         label(self,395,170,candidate.talent,.74,gold)
-        local status=h and ("Уровень "..h.level.." · Опыт "..h.xp.."/"..(h.level*20).." · "..(h.busy and "В пути" or "Свободен")) or "Ещё не нанят"
-        if h and h.relic then status=status.." · Осколок дозорного" end
+        local record=h or reserve
+        local status=record and ("Уровень "..record.level.." · Опыт "..record.xp.."/"..(record.level*20).." · "..(reserve and "В резерве" or (h.busy and "В пути" or "Свободен"))) or "Ещё не нанят"
+        if record and record.relic then status=status.." · Осколок дозорного" end
         label(self,395,196,status,.80)
         label(self,1022,587,"Таверна · "..#s.heroes.."/"..(s.buildings.tavern+1),1.10,gold)
-        local roster= self.owned_only and s.heroes or C.heroes
         local ids={}
-        for i,entry in ipairs(roster) do ids[#ids+1]=self.owned_only and entry.id or i end
+        for i in ipairs(C.heroes) do
+            if not self.owned_only or by_id(s.heroes,i) or by_id(s.reserve or {},i) then ids[#ids+1]=i end
+        end
         local pages=math.max(1,math.ceil(#ids/3))
         local page_no=math.max(1,math.min(pages,self.hero_page or 1)); self.hero_page=page_no
         button(self,1022,546,420,self.owned_only and "Показать всех кандидатов" or "Показать нанятых",function()
@@ -261,7 +264,7 @@ draw=function(self)
             local choice=ids[(page_no-1)*3+i]
             if choice then
                 local hero=C.heroes[choice]; local owned=by_id(s.heroes,choice)
-                local status=owned and "в отряде" or ((hero.hall or 1)>s.buildings.tavern and "закрыт" or "кандидат")
+                local status=owned and "в отряде" or (by_id(s.reserve or {},choice) and "резерв" or ((hero.hall or 1)>s.buildings.tavern and "закрыт" or "кандидат"))
                 button(self,1022,494-(i-1)*46,420,hero.name.." · "..status,function() self.hero=choice; draw(self) end,index==choice)
             end
         end
@@ -269,7 +272,11 @@ draw=function(self)
         label(self,1022,350,page_no.." / "..pages,.82)
         button(self,1147,350,112,"›",function() self.hero_page=math.min(pages,page_no+1); draw(self) end)
         local available,reason=S.hire_available(s,index)
-        if not h and available then
+        if reserve then
+            label(self,1022,306,"Опыт и экипировка сохранены",.80,gold)
+            button(self,1022,255,420,"Вернуть в отряд",function() action(self,function() return S.recall_hero(s,index) end) end)
+            label(self,1022,205,"Возвращение бесплатно",.80)
+        elseif not h and available then
             local cost=S.hire_cost(index)
             label(self,1022,306,cost.gold.." золота / "..cost.food.." еды",.85)
             button(self,1022,255,420,"Нанять",function() action(self,function() return S.hire(s,index) end) end)
@@ -284,6 +291,9 @@ draw=function(self)
             button(self,1022,301,420,"Развитие навыков",function() self.hero_tab="skills"; draw(self) end)
             button(self,1022,251,420,"Экипировка",function() self.hero_tab="gear"; draw(self) end)
             button(self,1022,201,420,"К карте заданий",function() set_page(self,"map") end)
+            if not h.busy then
+                button(self,1022,151,420,"Перевести в резерв",function() action(self,function() return S.reserve_hero(s,index) end) end)
+            end
         end
         end
     else

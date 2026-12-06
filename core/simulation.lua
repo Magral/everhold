@@ -74,6 +74,7 @@ end
 function M.hire_available(s,index)
     local h=content.heroes[index]; if not h then return false,"Нет кандидата" end
     for _,hero in ipairs(s.heroes) do if hero.id==index then return false,"Уже нанят" end end
+    if find(s.reserve or {},index) then return false,"Герой в резерве" end
     if s.buildings.tavern<(h.hall or 1) then return false,"Нужна таверна уровня "..h.hall end
     if #s.heroes>=s.buildings.tavern+1 then return false,"Таверна заполнена" end
     return true
@@ -83,6 +84,32 @@ function M.hire(s,index)
     local h=content.heroes[index]
     if not pay(s,M.hire_cost(index)) then return false,"Недостаточно припасов" end
     s.heroes[#s.heroes+1]={id=index,level=1,xp=0,busy=false}; s.news=h.name.." присоединился к городу"; return true
+end
+-- Reserve keeps the complete hero record, including equipment and relics.
+function M.reserve_hero(s,id)
+    for i,h in ipairs(s.heroes) do
+        if h.id==id then
+            if h.busy then return false,"Герой в экспедиции" end
+            s.reserve=s.reserve or {}
+            table.remove(s.heroes,i)
+            s.reserve[#s.reserve+1]=h
+            s.news=content.heroes[id].name.." переведён в резерв"
+            return true
+        end
+    end
+    return false,"Герой не в отряде"
+end
+function M.recall_hero(s,id)
+    for i,h in ipairs(s.reserve or {}) do
+        if h.id==id then
+            if #s.heroes>=s.buildings.tavern+1 then return false,"Таверна заполнена: освободите место" end
+            table.remove(s.reserve,i)
+            s.heroes[#s.heroes+1]=h
+            s.news=content.heroes[id].name.." возвращается в отряд"
+            return true
+        end
+    end
+    return false,"Герой не в резерве"
 end
 function M.expedition_food(s,quest_id)
     local q=find(content.quests,quest_id)
@@ -236,6 +263,19 @@ function M.valid(s)
         if h.relic~=nil and not content.relics[h.relic] then return false end
         if not Progress.valid(h) then return false end
         seen[h.id]=true; busy[h.id]=h.busy
+    end
+    if s.reserve~=nil then
+        if type(s.reserve)~="table" or #s.reserve>#content.heroes then return false end
+        local count=0
+        for k,h in pairs(s.reserve) do
+            count=count+1
+            if not int(k,1,#s.reserve) or type(h)~="table" or not int(h.id,1,#content.heroes) or seen[h.id]
+                or not int(h.level,1) or not int(h.xp,0) or h.busy~=false then return false end
+            if h.relic~=nil and not content.relics[h.relic] then return false end
+            if not Progress.valid(h) then return false end
+            seen[h.id]=true
+        end
+        if count~=#s.reserve then return false end
     end
     if #s.heroes>s.buildings.tavern+1 then return false end
     for _,m in ipairs(s.missions) do
